@@ -1,0 +1,91 @@
+# bc3_noland_tile09 (2026-09-11): the THIRD cell, on the user's instruction,
+# to de-confound the pair that was bundled in bc3_noland. value_land FALSE and
+# phi_tile_discount 0.9. Everything else identical to bc3_noland, including
+# the init (runs/bc3_clone_3d.pt), seed 401, n_envs 4096 per rank and the
+# four-rank world size, so:
+#
+#   A bc3_prodphi        land ON   tile 0.9   (stud-3, 2 ranks x 8192)
+#   B bc3_noland         land OFF  tile 1.0   (hopper-2 3g, 4 ranks x 4096)
+#   C bc3_noland_tile09  land OFF  tile 0.9   (hopper-2 4g, 4 ranks x 4096)
+#
+# C vs B isolates the TILE DISCOUNT exactly: same world size, same per-rank
+# envs, same seed, one flag apart. C vs A isolates value_land, with the
+# caveat that the world size differs (total batch is matched at 16384 envs).
+#
+# The user's hypothesis is that the tile discount, not land, drives the gap
+# seen at matched updates (B herd 12.5 vs A 5.9, B gate win 0.73 at u550 vs
+# A 0.10). The mechanism that would support it: the animal stream is
+# tile-bound, so a 0.9 discount taxes the herd by 10% while shed stock is at
+# par. If C's herd looks like A's, the tile discount is the driver; if it
+# looks like B's, land is.
+run_name: bc3_noland_tile09
+out_dir: runs
+device: auto
+
+env:
+  backend: torch
+  n_envs: 4096
+  reward_mode: margin_econ
+  seed0: 401
+  stagger: true
+  econ_melt_turns: 0
+  margin_econ_symlog: true
+  margin_econ_pot: sqrt
+  margin_econ_beta: 0.0
+  margin_econ_own_src: wealth
+  phi_liquid: true
+  phi_stream_beta: 1.0
+  phi_stream_tiers: true
+  phi_manure_beta: 1.0
+  phi_crop_streams: true
+  phi_animal_produce_only: true
+  phi_crop_produce_only: true
+  phi_terminal_zero: true
+  phi_tile_discount: 0.9
+  ref_state_frac: 0.0
+  start_endowment_frac: 0.0
+  value_land: false
+  margin_econ_sign_coef: 1.0
+model:
+  arch: v2
+  board_grid: 5
+  embed_dim: 128
+  depth: 4
+  n_heads: 8
+  mlp_ratio: 4.0
+  mixture_k: 4
+  amount_stats: sampled
+  aux_margin: false
+ppo:
+  total_updates: 8000
+  horizon: 64
+  ppo_epochs: 1
+  minibatch_size: 8192
+  gamma: 1.0
+  gae_lambda: 0.95
+  value_lambda: 0.99
+  clip_coef: 0.2
+  vf_clip_coef: 1.0
+  vf_coef: 0.5
+  ent_coef: 0.0001
+  aux_margin_coef: 0.0
+  max_grad_norm: 0.5
+  target_kl: 0.03
+  normalize_advantages: false
+  lr: 0.0001
+  lr_schedule: flat
+  lr_min_ratio: 0.1
+  warmup_updates: 30
+  teacher_kl_coef: 0.001
+  bf16: true
+  fused_adam: true
+  compile: true
+  collect_graphs: false
+  eval_every: 50
+  eval_games: 16384
+  eval_ref_path: runs/h64_ref_frozen_v3.pt
+  promote_threshold: 0.55
+  checkpoint_every: 50
+  snapshot_every: 50
+  teacher_prepass_collect: true
+  seat_swap_aug: false

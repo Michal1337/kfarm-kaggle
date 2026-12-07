@@ -1,0 +1,106 @@
+# prodphi_ladderref: the production phi, started half the time from a REAL
+# top-of-ladder mid-game position instead of the fixed opening.
+#
+# Why: from one fixed start, self-play narrows onto a single line and later
+# checkpoints win by being further down it -- forkA beat the champion 98.6%
+# head-to-head from the fixed opening while rating 700 points BELOW it on the
+# ladder. Replaying the same match from real ladder positions pulled that to
+# 59%, and a 50/50 mix to 78%: the correction is monotone in how much start
+# diversity you give it (4,096 games per condition, deterministic).
+#
+# The bank (bc/states/ladder_states_v2.pt, scripts/extract_ladder_states.py):
+# 3,000 positions from 375 top-quartile ladder games -- final money >= 106,902,
+# above anything our own agents reach. Days 7-12 only, weighted 3x on 7 and 11,
+# because measured on 4,162 episodes the spread across strong games BOTTOMS at
+# day 5 (cv of wealth 0.034 -- every strong game is still a near-copy there)
+# and fans out at day 7 (herd/crop split) and day 11 (the third quad).
+#
+# frac 0.7, NOT 1.0: real games start at day 0, so an arm that never sees the
+# opening would never learn to play it. Just under a third of episodes keep the
+# real start, which is what the agent will actually face on the ladder.
+#
+# NOTE the two seats come from the two REAL players of that game, so a loaded
+# start is ASYMMETRIC -- one side inherits a lead (phi gap of a few thousand is
+# normal). The potentials are re-based on load so there is no phantom jump, but
+# the terminal sign still pays on the final gap, so some episodes are decided
+# partly by the position that was inherited.
+#
+# The clock is HONEST (v3 bank stores the day): a day-7 farm plays the 23 days
+# it really had, not a fresh 30, so this phi's horizon gates price only what can
+# still arrive and sell. Verified: loaded day 8/9/10/11/12 -> 22/21/20/19/18
+# days played, exactly, and un-loaded episodes still run the full 30.
+# Whole days only -- the hour is global to all envs, so the within-day hour of
+# the recording is not preserved.
+#
+# Everything below is prodphi_bc unchanged except run_name + the two ref lines.
+run_name: prodphi_ladderref
+out_dir: runs
+device: auto
+
+env:
+  backend: torch
+  n_envs: 8192
+  reward_mode: margin_econ
+  seed0: 211
+  stagger: true
+  econ_melt_turns: 0
+  margin_econ_symlog: true
+  margin_econ_pot: sqrt
+  margin_econ_beta: 0.0
+  margin_econ_own_src: wealth
+  phi_liquid: true
+  phi_stream_beta: 1.0
+  phi_stream_tiers: true
+  phi_manure_beta: 1.0
+  phi_crop_streams: true
+  phi_animal_produce_only: true
+  phi_crop_produce_only: true
+  phi_terminal_zero: true
+  phi_tile_discount: 1.0
+  ref_state_bank: bc/states/ladder_states_v3.pt
+  ref_state_frac: 0.7
+  start_endowment_frac: 0.0
+  value_land: false
+model:
+  arch: v2
+  board_grid: 5
+  embed_dim: 128
+  depth: 4
+  n_heads: 8
+  mlp_ratio: 4.0
+  mixture_k: 4
+  amount_stats: sampled
+  aux_margin: false
+ppo:
+  total_updates: 8000
+  horizon: 64
+  ppo_epochs: 1
+  minibatch_size: 8192
+  gamma: 1.0
+  gae_lambda: 0.95
+  value_lambda: 0.99
+  clip_coef: 0.2
+  vf_clip_coef: 1.0
+  vf_coef: 0.5
+  ent_coef: 0.0001
+  aux_margin_coef: 0.0
+  max_grad_norm: 0.5
+  target_kl: 0.03
+  normalize_advantages: false
+  lr: 0.0001
+  lr_schedule: flat
+  lr_min_ratio: 0.1
+  warmup_updates: 30
+  teacher_kl_coef: 0.001
+  bf16: true
+  fused_adam: true
+  compile: true
+  collect_graphs: false
+  eval_every: 50
+  eval_games: 16384
+  eval_ref_path: runs/h64_ref_frozen.pt
+  promote_threshold: 0.55
+  checkpoint_every: 50
+  snapshot_every: 500
+  teacher_prepass_collect: true
+  seat_swap_aug: false

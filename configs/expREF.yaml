@@ -1,0 +1,81 @@
+# 70% of training episodes start from a REAL recorded mid-game farm taken
+# from the reference agents (the 83-84k bankers), instead of an empty field.
+#
+# Why: self-play from an empty farm keeps converging on the same local
+# optimum — flood the single highest-priced crop until its price collapses.
+# expENDOW showed it precisely: revenue peaked 16,888 at update 230 and fell
+# to 6,955 by 447 (41% of peak) while harvests ROSE 124->219, because
+# revenue per unit crashed 253->32. It also unlearned land buying. Synthetic
+# endowments were not enough because I had to invent what a good farm looks
+# like. These are actual good farms, with their crop diversity, animals,
+# hired hands and land already in place.
+#
+# The synthetic endowment is OFF here: reference states are applied first and
+# the endowment would overwrite a share of them.
+# Eval envs are unaffected (they build their own TorchVecEnv without these
+# args), so eval still starts bare and stays comparable to every prior run.
+run_name: expREF
+out_dir: runs
+device: auto
+
+env:
+  backend: torch
+  n_envs: 8192          # per rank
+  reward_mode: margin_econ
+  seed0: 277
+  stagger: true
+  margin_econ_symlog: true
+  margin_econ_pot: linear
+  margin_econ_cap: 200000.0
+  margin_econ_own_src: wealth
+  margin_econ_beta: 1.0
+  margin_econ_gap_coef: 0.0
+  margin_econ_sign_coef: 0.0
+  econ_melt_turns: 0
+  value_land: true
+  ref_state_bank: bc/states/ref_states_v1.pt
+  ref_state_frac: 0.7
+  start_endowment_frac: 0.0
+
+model:
+  arch: joint
+  embed_dim: 128
+  depth: 4
+  n_heads: 8
+  mlp_ratio: 4.0
+  sell_mixture_k: 3
+  aux_margin: false
+  init_mode: budget
+  init_chain_bias: 2.5
+
+ppo:
+  total_updates: 8000
+  horizon: 64
+  ppo_epochs: 1
+  minibatch_size: 8192
+  gamma: 1.0
+  gae_lambda: 0.95
+  clip_coef: 0.2
+  vf_clip_coef: 1.0
+  vf_coef: 0.5
+  ent_coef: 0.0
+  aux_margin_coef: 0.0
+  max_grad_norm: 0.5
+  target_kl: 0.03
+  normalize_advantages: true
+  lr: 0.0003
+  lr_schedule: flat
+  lr_min_ratio: 0.1
+  warmup_updates: 30
+  teacher_kl_coef: 0.001
+  bf16: true
+  fused_adam: true
+  compile: true
+  collect_graphs: true
+  eval_every: 50
+  eval_games: 16384
+  promote_threshold: 0.55
+  checkpoint_every: 50
+  snapshot_every: 500
+  teacher_prepass_collect: true
+  seat_swap_aug: true

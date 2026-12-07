@@ -1,0 +1,89 @@
+# prodphi_scratch_ownlin: the own-reward scratch cell with a LINEAR own
+# potential -- every coin worth every other coin, no sqrt compression.
+#
+# Why: the sqrt cusp belongs to the competitive gap (defend parity), not to
+# a solo bootstrap. With sqrt on OWN wealth, the first animal streams pay
+# hugely and every further coin is compressed, so "hold 8 animals and fire
+# everyone" became a local optimum -- the sqrt twin cycles through herd
+# collapse (anim 8 -> starve -> 0 -> rebuild, rstd spiking 1.5-1.7 at each
+# mass death). Linear = telescope to raw own final money; harvest labour
+# stays worth its wage at any wealth. Precedent: the gen-3 "farm" cell.
+run_name: prodphi_scratch_ownlin
+out_dir: runs
+device: auto
+
+env:
+  backend: torch
+  n_envs: 2048
+  reward_mode: margin_econ
+  seed0: 211
+  stagger: true
+  econ_melt_turns: 0
+  margin_econ_symlog: true
+  margin_econ_pot: sqrt
+  margin_econ_gap_coef: 0.0
+  margin_econ_beta: 1.0
+  margin_econ_sign_coef: 0.0
+  margin_econ_own_src: wealth
+  margin_econ_own_pot: linear
+  # reward scale for the linear own pot: mag = own_thousands * (1000/cap).
+  # Default cap 200k crushed the signal to rstd 0.0014 (entropy pinned 19+,
+  # zero learning for 270 updates). 10k -> a full 100k farm = pot 10, a
+  # 100-coin gain = 0.01 -- back in the band the sqrt cells learn in.
+  margin_econ_cap: 10000
+  phi_liquid: true
+  phi_stream_beta: 1.0
+  phi_stream_tiers: true
+  phi_manure_beta: 1.0
+  phi_crop_streams: true
+  phi_animal_produce_only: true
+  phi_crop_produce_only: true
+  phi_terminal_zero: true
+  phi_tile_discount: 1.0
+  ref_state_frac: 0.0
+  start_endowment_frac: 0.0
+  value_land: false
+model:
+  arch: v2
+  init_mode: budget
+  board_grid: 5
+  embed_dim: 128
+  depth: 4
+  n_heads: 8
+  mlp_ratio: 4.0
+  mixture_k: 4
+  amount_stats: sampled
+  aux_margin: false
+ppo:
+  total_updates: 8000
+  horizon: 256
+  ppo_epochs: 1
+  minibatch_size: 8192
+  gamma: 1.0
+  gae_lambda: 1.0
+  value_lambda: 1.0
+  clip_coef: 0.2
+  vf_clip_coef: 1.0
+  vf_coef: 0.5
+  ent_coef: 0.0003
+  aux_margin_coef: 0.0
+  max_grad_norm: 0.5
+  target_kl: 0.03
+  normalize_advantages: false
+  lr: 0.00005
+  lr_schedule: flat
+  lr_min_ratio: 0.1
+  warmup_updates: 30
+  teacher_kl_coef: 0.001
+  bf16: true
+  fused_adam: true
+  compile: true
+  collect_graphs: false
+  eval_every: 50
+  eval_games: 16384
+  eval_ref_path: runs/h64_ref_frozen_v3.pt
+  promote_threshold: 0.55
+  checkpoint_every: 50
+  snapshot_every: 500
+  teacher_prepass_collect: true
+  seat_swap_aug: false

@@ -1,0 +1,77 @@
+# A/B AXIS vs streambc baseline: value_lambda 1.0 -> 0.99 (the critic axis; ev stuck ~0.45 under MC targets)
+# expV2streambc: STREAM-PREMIUM reward, NO ref states, BC-KICKSTART
+# (init = runs/bc2_clone_ladder3d.pt, the 10-epoch ladder clone: val 4.68,
+# builds 12 herds/seat in bare mirror, beats starter 0.83 official).
+# The Tier-3 cell: expert chain assembly + a reward that pays retention.
+# Protections for the fresh critic (BC never trains V): warmup 30,
+# clip+target_kl trust region, teacher=clone (last_best fallback),
+# value_lambda 1.0 (critic learns from real returns), ent 1e-4 (F2
+# lesson: BC-descended runs arrive sharp and need a floor; 1e-6 let F2
+# shatter, 1e-2 shredded the clone). h256 + lam .99 so deliveries defend
+# the buys through real reward, not critic relay. n_envs 2048/rank =
+# same buffer footprint as the proven h64/8192 H100 config.
+run_name: expV2streambc_lv99
+out_dir: runs
+device: auto
+
+env:
+  backend: torch
+  n_envs: 2048
+  reward_mode: margin_econ
+  seed0: 127
+  stagger: true
+  econ_melt_turns: 720
+  margin_econ_symlog: true
+  margin_econ_pot: sqrt
+  margin_econ_beta: 0.0
+  margin_econ_own_src: wealth
+  phi_liquid: true
+  phi_stream_beta: 0.5
+  phi_tile_discount: 0.9
+  ref_state_frac: 0.0
+  start_endowment_frac: 0.0
+  value_land: true
+
+model:
+  arch: v2
+  board_grid: 5
+  embed_dim: 128
+  depth: 4
+  n_heads: 8
+  mlp_ratio: 4.0
+  mixture_k: 4
+  amount_stats: sampled
+  aux_margin: false
+
+ppo:
+  total_updates: 8000
+  horizon: 256
+  ppo_epochs: 1
+  minibatch_size: 8192
+  gamma: 1.0
+  gae_lambda: 0.99
+  value_lambda: 0.99
+  clip_coef: 0.2
+  vf_clip_coef: 1.0
+  vf_coef: 0.5
+  ent_coef: 0.0001
+  aux_margin_coef: 0.0
+  max_grad_norm: 0.5
+  target_kl: 0.03
+  normalize_advantages: false
+  lr: 0.00003
+  lr_schedule: flat
+  lr_min_ratio: 0.1
+  warmup_updates: 30
+  teacher_kl_coef: 0.001
+  bf16: true
+  fused_adam: true
+  compile: true
+  collect_graphs: false
+  eval_every: 50
+  eval_games: 16384
+  promote_threshold: 0.55
+  checkpoint_every: 50
+  snapshot_every: 500
+  teacher_prepass_collect: true
+  seat_swap_aug: false

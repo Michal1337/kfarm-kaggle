@@ -1,0 +1,94 @@
+# phimax_scratch_endow: phimax_scratch_floor (1x floors, bc7_phimax recipe
+# from a RANDOM init, land charged at purchase) plus HEAD-START games: 30% of
+# TRAINING games start with 0-2 extra quads, 0-3 animals placed on matching
+# structures (fed and cared that day) and 20 wheat in the shed, both seats
+# alike. Money is not charged for them. Evaluation always starts bare. The
+# animal chain audit of the floor run broke at FEEDING (0.2% of animal-nights
+# fed): this lets the policy practise the upkeep an animal needs.
+# Eval every 100 updates.
+run_name: phimax_scratch_endow
+out_dir: runs
+device: auto
+
+env:
+  backend: torch
+  n_envs: 8192
+  n_envs_total: 16384        # GLOBAL, unchanged from the baseline
+  reward_mode: margin_econ
+  seed0: 413
+  stagger: true
+  econ_melt_turns: 0
+  margin_econ_symlog: true
+  margin_econ_pot: symlog
+  margin_econ_beta: 0.0
+  margin_econ_own_src: wealth
+  opp_sell_feat: true
+  track_visible_cap: true
+  mask_shed_room: false   # reader channel 8
+  phi_liquid: true
+  phi_stream_beta: 1.0
+  phi_stream_tiers: true
+  phi_stream_max: true        # animals at max efficiency
+  phi_manure_beta: 1.0
+  phi_crop_streams: true
+  phi_crop_oneshot_max: true  # wheat/carrot/melon: every window watering to come
+  phi_crop_recur_max: true    # tomato/strawberry: fertiliser window doubled in full
+  phi_first_cycle_fix: true   # no ramp drop the night before a first delivery
+  phi_animal_produce_only: true
+  phi_crop_produce_only: true
+  phi_terminal_zero: true
+  phi_tile_discount: 1.0
+  ref_state_frac: 0.0
+  start_endowment_frac: 0.3
+  start_endowment_animals: 3
+  start_endowment_quads: 2
+  start_endowment_wheat: 20
+  value_land: false
+  margin_econ_sign_coef: 0.0
+model:
+  arch: v2
+  board_grid: 5
+  embed_dim: 160
+  depth: 4
+  n_heads: 4          # head_dim 40: on the fused-kernel path
+  head_hidden: false   # heads read the trunk directly, no per-head hidden layer
+  mlp_ratio: 2.0
+  mixture_k: 4
+  amount_stats: sampled
+  aux_margin: false
+ppo:
+  total_updates: 20000
+  horizon: 64
+  ppo_epochs: 1
+  minibatch_size: 8192
+  minibatch_global: 32768    # GLOBAL, 2x the baseline's 16384
+  gamma: 1.0
+  gae_lambda: 0.99    # unified lambda grid
+  value_lambda: 0.99
+  clip_coef: 0.2
+  vf_clip_coef: 1.0
+  vf_coef: 0.5
+  ent_coef: 0.0001
+  aux_margin_coef: 0.0
+  max_grad_norm: 0.5
+  target_kl: 0.03
+  normalize_advantages: false
+  lr: 0.0001
+  lr_schedule: flat
+  lr_min_ratio: 0.1
+  warmup_updates: 30
+  teacher_kl_coef: 0.001
+  explore_floor: {animal_gate: 0.003, land_stage: 0.004}
+  bf16: true
+  fused_adam: true
+  compile: true
+  collect_graphs: false
+  eval_every: 100
+  eval_games: 16384
+  eval_ref_path: runs/l99h64_ref_2650.pt   # a 128-dim frozen opponent;
+                        # the trainer builds it at its own architecture
+  promote_threshold: 0.55
+  checkpoint_every: 50
+  snapshot_every: 50
+  teacher_prepass_collect: true
+  seat_swap_aug: false

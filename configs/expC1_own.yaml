@@ -1,0 +1,64 @@
+# C1: curriculum stage 1 — pure own-wealth. margin_econ with gap_coef 0:
+# the competitive half (gap potential + terminal sign) muted, leaving only
+# beta * d(symlog((phi_w - 3000)/1000)) per seat, terminal potential money.
+# Episode total = symlog((final_money - 3000)/1000), opponent-free.
+# Shared market still couples seats -> teaches price-aware sell timing.
+# Structurally immune to the parity trap (no reward cancellation exists).
+# Stage 2 later: warm-start + gap_coef ~0.1-0.3 (competition as perturbation).
+# Plateau protocol: if money flatlines ~3 gates, warm-start a sqrt-pot arm
+# (margin_econ_pot: sqrt) to deconfound symlog summit decay vs engine ceiling.
+run_name: expC1_own
+out_dir: runs
+device: auto
+
+env:
+  backend: torch
+  n_envs: 8192          # per rank
+  reward_mode: margin_econ
+  seed0: 109
+  stagger: true
+  econ_melt_turns: 720
+  margin_econ_symlog: true
+  margin_econ_beta: 1.0
+  margin_econ_gap_coef: 0.0
+
+model:
+  arch: joint
+  embed_dim: 128
+  depth: 4
+  n_heads: 8
+  mlp_ratio: 4.0
+  sell_mixture_k: 3
+  aux_margin: true
+
+ppo:
+  total_updates: 4000
+  horizon: 64
+  ppo_epochs: 1
+  minibatch_size: 8192
+  gamma: 1.0
+  gae_lambda: 0.95
+  clip_coef: 0.2
+  vf_clip_coef: 1.0
+  vf_coef: 0.5
+  ent_coef: 0.000001
+  aux_margin_coef: 0.25
+  max_grad_norm: 0.5
+  target_kl: 0.03
+  normalize_advantages: false
+  lr: 0.0003
+  lr_schedule: flat
+  lr_min_ratio: 0.1
+  warmup_updates: 30
+  teacher_kl_coef: 0.001
+  bf16: true
+  fused_adam: true
+  compile: true
+  collect_graphs: true
+  eval_every: 100
+  eval_games: 16384
+  promote_threshold: 0.55
+  checkpoint_every: 50
+  snapshot_every: 500
+  teacher_prepass_collect: true
+  seat_swap_aug: true

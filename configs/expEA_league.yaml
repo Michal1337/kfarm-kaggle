@@ -1,0 +1,71 @@
+# E-A: the canonical kickstart+league run (AlphaStar-pattern).
+#  - init: bc_clone_v1 (tiers 5-9 behavior clone)
+#  - KL anchor: FIXED clone teacher, coef 0.1 -> 0.01 over 1000 updates
+#    (prevents F2's entropy death + W3's drift; preserves animal/land/market
+#    priors while RL repairs closed-loop play)
+#  - league: 20% of games' seat 1 driven by the frozen clone at native speed
+#    (tier-grade market pressure every rollout; breaks mirror-parity dynamics)
+#  - reward: F1 consolidated + value_land; ent 1e-3
+# Success metric: the tier gauntlet (beat Mateo t4 within ~a day), not
+# self-play evals.
+run_name: expEA_league
+out_dir: runs
+device: auto
+
+env:
+  backend: torch
+  n_envs: 8192          # per rank
+  reward_mode: margin_econ
+  seed0: 151
+  stagger: true
+  econ_melt_turns: 720
+  margin_econ_symlog: true
+  margin_econ_pot: sqrt
+  margin_econ_beta: 0.25
+  margin_econ_own_src: wealth
+  value_land: true
+
+model:
+  arch: joint
+  embed_dim: 128
+  depth: 4
+  n_heads: 8
+  mlp_ratio: 4.0
+  sell_mixture_k: 3
+  aux_margin: true
+
+ppo:
+  total_updates: 4000
+  horizon: 64
+  ppo_epochs: 1
+  minibatch_size: 8192
+  gamma: 1.0
+  gae_lambda: 0.95
+  clip_coef: 0.2
+  vf_clip_coef: 1.0
+  vf_coef: 0.5
+  ent_coef: 0.001
+  aux_margin_coef: 0.25
+  max_grad_norm: 0.5
+  target_kl: 0.03
+  normalize_advantages: false
+  lr: 0.0003
+  lr_schedule: flat
+  lr_min_ratio: 0.1
+  warmup_updates: 30
+  teacher_kl_coef: 0.1
+  teacher_fixed_path: bc/bc_clone_v1.pt
+  teacher_kl_anneal_to: 0.01
+  teacher_kl_anneal_updates: 1000
+  opponent_mix_frac: 0.2
+  bf16: true
+  fused_adam: true
+  compile: true
+  collect_graphs: true
+  eval_every: 50
+  eval_games: 16384
+  promote_threshold: 0.55
+  checkpoint_every: 50
+  snapshot_every: 500
+  teacher_prepass_collect: true
+  seat_swap_aug: true

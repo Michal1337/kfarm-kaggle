@@ -1,0 +1,18 @@
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+dist/
+target/
+replays/
+*.log
+
+# --- large binaries: reproducible from the cluster, too big to track.
+# NOTE: gitignore has no trailing comments -- a comment on the pattern line
+# becomes part of the pattern and the rule silently never matches.
+runs/
+bc/
+pkg_*/
+*.pt
+*.tar.gz
+.pytest_cache/

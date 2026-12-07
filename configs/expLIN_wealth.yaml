@@ -1,0 +1,74 @@
+# LIN: the simple reward. Two terms, nothing else.
+#   r = d((wealth - 3000) / 200000)        dense, LINEAR — constant credit
+#     + sign(money margin) at the bell     terminal
+# total per episode = (final wealth - 3000)/200000 +- 1
+#
+# Why linear/cap instead of a compression: every compressed form decays the
+# credit per coin as you get richer (measured: sqrt own-term pays 2.6e-5 per
+# coin at 26k while the gap cusp pays 20-60x that near parity), so growth
+# stops paying at exactly the altitude we plateau at. Dividing by a cap keeps
+# the per-coin credit constant at 5e-6 everywhere and keeps value targets
+# O(1) — the raw-linear era's spikes came from dividing by 1000, not from
+# being linear. No clamp past the cap: a ceiling would recreate the log-era
+# flat spot. If 200k proves too small, raise the cap.
+# No gap term, no melt, no compression, no aux. From scratch, budget init.
+run_name: expLIN_wealth
+out_dir: runs
+device: auto
+
+env:
+  backend: torch
+  n_envs: 8192          # per rank
+  reward_mode: margin_econ
+  seed0: 241
+  stagger: true
+  margin_econ_symlog: true      # use the potential-transform branch
+  margin_econ_pot: linear
+  margin_econ_cap: 200000.0
+  margin_econ_own_src: wealth   # money + assets, unmelted
+  margin_econ_beta: 1.0         # the dense term
+  margin_econ_gap_coef: 0.0     # no dense competition term
+  margin_econ_sign_coef: 1.0    # terminal +-1 (decoupled from gap_coef)
+  econ_melt_turns: 0
+
+model:
+  arch: joint
+  embed_dim: 128
+  depth: 4
+  n_heads: 8
+  mlp_ratio: 4.0
+  sell_mixture_k: 3
+  aux_margin: false
+  init_mode: budget
+
+ppo:
+  total_updates: 8000
+  horizon: 64
+  ppo_epochs: 1
+  minibatch_size: 8192
+  gamma: 1.0
+  gae_lambda: 0.95
+  clip_coef: 0.2
+  vf_clip_coef: 1.0
+  vf_coef: 0.5
+  ent_coef: 0.0
+  aux_margin_coef: 0.0
+  max_grad_norm: 0.5
+  target_kl: 0.03
+  normalize_advantages: true
+  lr: 0.0003
+  lr_schedule: flat
+  lr_min_ratio: 0.1
+  warmup_updates: 30
+  teacher_kl_coef: 0.001
+  bf16: true
+  fused_adam: true
+  compile: true
+  collect_graphs: true
+  eval_every: 50
+  eval_games: 16384
+  promote_threshold: 0.55
+  checkpoint_every: 50
+  snapshot_every: 500
+  teacher_prepass_collect: true
+  seat_swap_aug: true

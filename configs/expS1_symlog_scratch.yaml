@@ -1,0 +1,57 @@
+# S1: symlog margin_econ FROM SCRATCH — the keeper-recipe candidate. Near
+# gap 0 symlog slope=1 (identical to raw margin_econ, proven cold-start);
+# diverges only at large margins, exactly where raw broke the critic (T0/
+# M1b: v-loss 1.3 at boom peak). Threshold 0.55, teacher on, vf_clip 1.0
+# (~20% at symlog target scale 5). T1 showed reward-SWAP on a specialized
+# policy is a shock (production credit compressed 8x at boom gaps -> unwind).
+run_name: expS1_symlog_scratch
+out_dir: runs
+device: auto
+
+env:
+  backend: torch
+  n_envs: 8192          # per rank
+  reward_mode: margin_econ
+  seed0: 101
+  stagger: true
+  margin_econ_symlog: true
+
+model:
+  arch: joint
+  embed_dim: 128
+  depth: 4
+  n_heads: 8
+  mlp_ratio: 4.0
+  sell_mixture_k: 3
+  aux_margin: true
+
+ppo:
+  total_updates: 2000
+  horizon: 64
+  ppo_epochs: 1
+  minibatch_size: 8192
+  gamma: 1.0
+  gae_lambda: 0.95
+  clip_coef: 0.2
+  vf_clip_coef: 1.0
+  vf_coef: 0.5
+  ent_coef: 0.000001
+  aux_margin_coef: 0.25
+  max_grad_norm: 0.5
+  target_kl: 0.03
+  normalize_advantages: false
+  lr: 0.0003
+  lr_schedule: flat
+  lr_min_ratio: 0.1
+  warmup_updates: 30
+  teacher_kl_coef: 0.001
+  bf16: true
+  fused_adam: true
+  compile: true
+  collect_graphs: true
+  eval_every: 200
+  eval_games: 16384
+  promote_threshold: 0.55
+  checkpoint_every: 50
+  snapshot_every: 500
+  teacher_prepass_collect: true

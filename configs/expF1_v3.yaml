@@ -1,0 +1,79 @@
+# F1 recipe, from scratch, lr 1e-4, corrected phi. CONTROL.
+#
+#   r = d(sqrt((phi_melt_i - phi_melt_j)/1000)) + sign(m_i - m_j)
+#
+# The reward that produced every record here: eval 68,836, beats the scripted
+# starter 100%, sweeps reference tiers 0-4, submission #6. Its one gap is
+# animals -- expF1_v2 ran 1,909 updates on this exact recipe with the honest
+# animal valuation and never placed a single one (anim 0.00 throughout), so
+# correct pricing alone does not start the acquisition chain.
+# Paired with expF1_v3ref, which differs ONLY by reference-state starts.
+run_name: expF1_v3
+out_dir: runs
+device: auto
+
+env:
+  backend: torch
+  n_envs: 8192          # per rank
+  reward_mode: margin_econ
+  seed0: 127
+  stagger: true
+  econ_melt_turns: 720
+  margin_econ_symlog: true
+  margin_econ_pot: sqrt
+  margin_econ_beta: 0.0        # no own-wealth term: terminal + gap phi only
+  margin_econ_own_src: wealth  # inert while beta is 0
+  # value stock at what selling it would actually fetch. Under the old
+  # mark-to-market phi every sale booked a loss (sell 200 melons: bank the
+  # cash, phi falls 23,473) because unsold stock was re-marked down too.
+  # Melt then punished holding and own-wealth punished selling, so neither
+  # action paid — the money~=0 equilibrium. Measured after the fix: selling
+  # a whole hoard moves phi by exactly 0.
+  phi_liquid: true
+  # quadrants counted in phi at cumulative purchase price. Without this a
+  # 4000-coin plot leaves phi and never comes back, so the potential punishes
+  # land purchase; with it, land is a neutral swap. Measured: policies buy
+  # land voluntarily (quads 2.2-2.3 vs 1.99 inheritance-only).
+  value_land: true
+
+model:
+  arch: joint
+  embed_dim: 128
+  depth: 4
+  n_heads: 8
+  mlp_ratio: 4.0
+  sell_mixture_k: 3
+  aux_margin: false
+  init_mode: budget
+
+ppo:
+  total_updates: 8000
+  horizon: 64
+  ppo_epochs: 1
+  minibatch_size: 8192
+  gamma: 1.0
+  gae_lambda: 0.95
+  clip_coef: 0.2
+  vf_clip_coef: 1.0
+  vf_coef: 0.5
+  ent_coef: 0.000001
+  aux_margin_coef: 0.0
+  max_grad_norm: 0.5
+  target_kl: 0.03
+  normalize_advantages: false
+  lr: 0.0001
+  lr_schedule: flat
+  lr_min_ratio: 0.1
+  warmup_updates: 30
+  teacher_kl_coef: 0.001
+  bf16: true
+  fused_adam: true
+  compile: true
+  collect_graphs: true
+  eval_every: 50
+  eval_games: 16384
+  promote_threshold: 0.55
+  checkpoint_every: 50
+  snapshot_every: 500
+  teacher_prepass_collect: true
+  seat_swap_aug: true

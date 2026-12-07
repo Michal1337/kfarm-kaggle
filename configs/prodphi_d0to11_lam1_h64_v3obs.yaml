@@ -1,0 +1,100 @@
+# _v3obs twin: IDENTICAL config to prodphi_d0to11_lam1_h64 -- the variable is
+# the CODE TREE, not any knob here. This runs under obs v3: the actor sees a
+# public-info estimate of the opponent's hidden holdings (reader ch7; 71%
+# recovery measured in-env) and its own units' last intention (5 unit
+# channels + a last-verb embedding; 54.5% of hand-turns previously re-decided
+# an invisible intention). Init = bc2_clone_100k_v3.pt, the SAME clone
+# zero-pad-migrated, so it starts bit-identical to its twin's init.
+# prodphi_d0to11_lam1_h64: production phi, ladder start states spanning DAYS 0-11 at frac 0.7,
+# both lambdas at 1.0, lr 5e-5, BC clone init. Twin of prodphi_d0to11_lam1_h256; the ONLY
+# difference between the pair is horizon (64 here).
+#
+# Bank days 0-11, not 7-12: it keeps the opening in the training distribution
+# (deploy is 100% day-0), and the inherited gap between the two loaded seats --
+# which are the two REAL players and by day 11 have diverged -- is far smaller
+# early. That gap is what killed prodphi_d11ref: median 1,962 at day 11 drove
+# ep_margin_abs to ~10,000, the critic read the outcome off the starting state
+# (ev 0.91), and entropy never fell below 11.3 in 1,000 updates.
+#
+# lambdas at 1.0: gamma is already 1.0, so lambda is the ONLY decay in the
+# estimator. At 0.95 the advantage averages ~20 steps of a 64-step rollout
+# (0.95^64 = 0.037). One update is ~1.05M transitions at ppo_epochs 1, so
+# Monte-Carlo variance is cheap while bias from a critic at ev ~0.87 is not.
+# value_lambda 1.0 is also what the CHAMPION ran; later arms dropped to 0.99.
+# A lam-1.0 twin was stable before it was cut early (clip 0.266 vs the 0.95
+# control's 0.291, kl equal), so this is the untested-but-sound setting.
+#
+# lr 5e-5 sits between the 1e-4 and 3e-5 arms; 3e-5 reached the best ref_wr
+# (0.23) but took ~2,200 updates to move.
+# horizon 64: the fleet-standard credit window, ~2.7 in-game days.
+run_name: prodphi_d0to11_lam1_h64_v3obs
+out_dir: runs
+device: auto
+
+env:
+  backend: torch
+  n_envs: 8192
+  reward_mode: margin_econ
+  seed0: 211
+  stagger: true
+  econ_melt_turns: 0
+  margin_econ_symlog: true
+  margin_econ_pot: sqrt
+  margin_econ_beta: 0.0
+  margin_econ_own_src: wealth
+  phi_liquid: true
+  phi_stream_beta: 1.0
+  phi_stream_tiers: true
+  phi_manure_beta: 1.0
+  phi_crop_streams: true
+  phi_animal_produce_only: true
+  phi_crop_produce_only: true
+  phi_terminal_zero: true
+  phi_tile_discount: 1.0
+  ref_state_bank: bc/states/ladder_states_d0_11.pt
+  ref_state_frac: 0.7
+  start_endowment_frac: 0.0
+  value_land: false
+model:
+  arch: v2
+  board_grid: 5
+  embed_dim: 128
+  depth: 4
+  n_heads: 8
+  mlp_ratio: 4.0
+  mixture_k: 4
+  amount_stats: sampled
+  aux_margin: false
+ppo:
+  total_updates: 8000
+  horizon: 64
+  ppo_epochs: 1
+  minibatch_size: 8192
+  gamma: 1.0
+  gae_lambda: 1.0
+  value_lambda: 1.0
+  clip_coef: 0.2
+  vf_clip_coef: 1.0
+  vf_coef: 0.5
+  ent_coef: 0.0001
+  aux_margin_coef: 0.0
+  max_grad_norm: 0.5
+  target_kl: 0.03
+  normalize_advantages: false
+  lr: 0.00005
+  lr_schedule: flat
+  lr_min_ratio: 0.1
+  warmup_updates: 30
+  teacher_kl_coef: 0.001
+  bf16: true
+  fused_adam: true
+  compile: true
+  collect_graphs: false
+  eval_every: 50
+  eval_games: 16384
+  eval_ref_path: runs/h64_ref_frozen_v3.pt
+  promote_threshold: 0.55
+  checkpoint_every: 50
+  snapshot_every: 500
+  teacher_prepass_collect: true
+  seat_swap_aug: false

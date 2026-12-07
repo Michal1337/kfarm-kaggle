@@ -1,0 +1,54 @@
+# M1b: continue M1 from it-1000 with the stale-anchor deadlock fixed:
+# promote_threshold 0.70 -> 0.55 (still 12 sigma at n=16384). M1 gates 600/800/
+# 1000 failed at 0.604/0.643/0.692 while tkl grew to 4.8 (teacher pull ~10x pg,
+# anchored to pre-banking it-400). One change; shared-fate beta held in reserve.
+run_name: expM1b_thresh
+out_dir: runs
+device: auto
+
+env:
+  backend: torch
+  n_envs: 8192          # per rank
+  reward_mode: margin_econ
+  seed0: 101
+  stagger: true
+
+model:
+  arch: joint
+  embed_dim: 128
+  depth: 4
+  n_heads: 8
+  mlp_ratio: 4.0
+  sell_mixture_k: 3
+  aux_margin: true
+
+ppo:
+  total_updates: 2000
+  horizon: 64
+  ppo_epochs: 1
+  minibatch_size: 8192
+  gamma: 1.0
+  gae_lambda: 0.95
+  clip_coef: 0.2
+  vf_clip_coef: 1.0
+  vf_coef: 0.5
+  ent_coef: 0.000001
+  aux_margin_coef: 0.25
+  max_grad_norm: 0.5
+  target_kl: 0.03
+  normalize_advantages: false
+  lr: 0.0003
+  lr_schedule: flat
+  lr_min_ratio: 0.1
+  warmup_updates: 30
+  teacher_kl_coef: 0.001
+  bf16: true
+  fused_adam: true
+  compile: true
+  collect_graphs: true
+  eval_every: 200
+  eval_games: 16384
+  promote_threshold: 0.55
+  checkpoint_every: 50
+  snapshot_every: 500
+  teacher_prepass_collect: true

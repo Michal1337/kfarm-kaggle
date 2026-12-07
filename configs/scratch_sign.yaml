@@ -1,0 +1,94 @@
+# scratch_sign (2026-09-08): scratch_fixed + the TERMINAL SIGN restored at 1.0
+# (+1/-1 on the sign of the final money gap, the champion's setting; the
+# production family had it at 0). User's word: "just this for now". Every
+# other knob identical to scratch_fixed, which sat at money 0 / animals 0 /
+# entropy 17 through u480 on the audit-fixed code.
+# scratch_fixed (2026-09-08): FROM SCRATCH on the AUDIT-FIXED reward, launched on
+# the user's word. Same recipe as prodphi_scratch_land (production phi, gap
+# reward, value_land, tile discount 0.9, ent 1e-3, h256, lr 5e-5, 2048 envs,
+# budget init, no BC, no reference states, no league) -- only the code under
+# it changed:
+#   * animal and repeat-crop delivery ramps on the engine's next_day phase
+#     (deliveries at the ends of days 7/9/11 for a day-0 cow, not 8/10/12)
+#   * one-shot crop ripeness gate = HARVEST rule (day-29 harvests count)
+#   * the last sellable delivery of every animal is credited
+#   * own term = money at the terminal (unused here: beta 0)
+#   * opponent tracker books the drain of the executed step
+#   * PLACE/DROP masked on a full shed
+# Design knobs (sqrt cusp, manure beta, sale credit, terminal sign, entropy
+# schedule) are deliberately unchanged. Known risk carried over: the previous
+# from-scratch cell on this recipe sat at money 0 / animals 0 / entropy 19
+# through u171; the timing fixes remove phantom midnight drops but do not
+# credit selling. Snapshots every 50 so the curve can be walked.
+run_name: scratch_sign
+out_dir: runs
+device: auto
+
+env:
+  backend: torch
+  n_envs: 2048
+  reward_mode: margin_econ
+  seed0: 317
+  stagger: true
+  econ_melt_turns: 0
+  margin_econ_symlog: true
+  margin_econ_pot: sqrt
+  margin_econ_beta: 0.0
+  margin_econ_own_src: wealth
+  margin_econ_sign_coef: 1.0
+  phi_liquid: true
+  phi_stream_beta: 1.0
+  phi_stream_tiers: true
+  phi_manure_beta: 1.0
+  phi_crop_streams: true
+  phi_animal_produce_only: true
+  phi_crop_produce_only: true
+  phi_terminal_zero: true
+  phi_tile_discount: 0.9
+  ref_state_frac: 0.0
+  start_endowment_frac: 0.0
+  value_land: true
+model:
+  arch: v2
+  init_mode: budget
+  board_grid: 5
+  embed_dim: 128
+  depth: 4
+  n_heads: 8
+  mlp_ratio: 4.0
+  mixture_k: 4
+  amount_stats: sampled
+  aux_margin: false
+ppo:
+  total_updates: 8000
+  horizon: 256
+  ppo_epochs: 1
+  minibatch_size: 8192
+  gamma: 1.0
+  gae_lambda: 1.0
+  value_lambda: 1.0
+  clip_coef: 0.2
+  vf_clip_coef: 1.0
+  vf_coef: 0.5
+  ent_coef: 0.001
+  aux_margin_coef: 0.0
+  max_grad_norm: 0.5
+  target_kl: 0.03
+  normalize_advantages: false
+  lr: 0.00005
+  lr_schedule: flat
+  lr_min_ratio: 0.1
+  warmup_updates: 30
+  teacher_kl_coef: 0.001
+  bf16: true
+  fused_adam: true
+  compile: true
+  collect_graphs: false
+  eval_every: 50
+  eval_games: 16384
+  eval_ref_path: runs/h64_ref_frozen_v3.pt
+  promote_threshold: 0.55
+  checkpoint_every: 50
+  snapshot_every: 50
+  teacher_prepass_collect: true
+  seat_swap_aug: false

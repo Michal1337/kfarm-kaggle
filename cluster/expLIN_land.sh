@@ -1,0 +1,17 @@
+#!/bin/sh
+#SBATCH -A your-account
+#SBATCH -p short-temporary
+#SBATCH --gres=gpu:rtx6000:2
+#SBATCH --cpus-per-task=16
+#SBATCH --mem=128G
+#SBATCH -t 12:00:00
+#SBATCH --output=cluster/expLIN_land_%j.out
+cd /path/to/work/kaggle-farm
+export PYTHONUNBUFFERED=1 MASTER_ADDR=127.0.0.1 MASTER_PORT=29579 WORLD_SIZE=2
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+VENV=/path/to/work/envs/venv-bw
+RANK=0 LOCAL_RANK=0 $VENV/bin/python -u scripts/train_ppo.py \
+    --config configs/expLIN_land.yaml &
+RANK=1 LOCAL_RANK=1 $VENV/bin/python -u scripts/train_ppo.py \
+    --config configs/expLIN_land.yaml &
+wait

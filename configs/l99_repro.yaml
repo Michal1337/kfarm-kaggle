@@ -1,0 +1,86 @@
+# l99_repro: bc3_l99_h64 re-run EXACTLY on the current code. Same arch, same
+# recipe, same clone (runs/bc3_clone_3d.pt), same seeds, same eval reference;
+# channel 8 forced to the constant zero it was when the original trained.
+# Every line since l99_h64 (bc5_main, bc5_flat, bc6_ch8, bc6_noch8) falls
+# behind it between u500 and u1000; the channel is exonerated (noch8 fell too)
+# and the configs are equivalent, so what is left is the environment CODE
+# that changed in between (the tracker outflow cap; the cleanup) and the BC
+# clone re-encoded under it. This run holds the clone fixed and varies only
+# the code: level with the original at u1000 -> the code is innocent and the
+# clone is the culprit; behind it -> the code changed something that matters.
+# Two ranks on stud-3, 8192 envs and 16384 minibatch per rank: the original's
+# exact per-rank layout.
+run_name: l99_repro
+out_dir: runs
+device: auto
+
+env:
+  backend: torch
+  n_envs: 8192
+  n_envs_total: 16384        # GLOBAL, unchanged from the baseline
+  reward_mode: margin_econ
+  seed0: 413
+  stagger: true
+  econ_melt_turns: 0
+  margin_econ_symlog: true
+  margin_econ_pot: symlog
+  margin_econ_beta: 0.0
+  margin_econ_own_src: wealth
+  opp_sell_feat: false   # channel 8 was a constant zero when l99_h64 trained
+  phi_liquid: true
+  phi_stream_beta: 1.0
+  phi_stream_tiers: true
+  phi_manure_beta: 1.0
+  phi_crop_streams: true
+  phi_animal_produce_only: true
+  phi_crop_produce_only: true
+  phi_terminal_zero: true
+  phi_tile_discount: 1.0
+  ref_state_frac: 0.0
+  start_endowment_frac: 0.0
+  value_land: true
+  margin_econ_sign_coef: 0.0
+model:
+  arch: v2
+  board_grid: 5
+  embed_dim: 128
+  depth: 4
+  n_heads: 8
+  mlp_ratio: 4.0
+  mixture_k: 4
+  amount_stats: sampled
+  aux_margin: false
+ppo:
+  total_updates: 8000
+  horizon: 64
+  ppo_epochs: 1
+  minibatch_size: 8192
+  minibatch_global: 32768    # GLOBAL, 2x the baseline's 16384
+  gamma: 1.0
+  gae_lambda: 0.99    # unified lambda grid
+  value_lambda: 0.99
+  clip_coef: 0.2
+  vf_clip_coef: 1.0
+  vf_coef: 0.5
+  ent_coef: 0.0001
+  aux_margin_coef: 0.0
+  max_grad_norm: 0.5
+  target_kl: 0.03
+  normalize_advantages: false
+  lr: 0.0001
+  lr_schedule: flat
+  lr_min_ratio: 0.1
+  warmup_updates: 30
+  teacher_kl_coef: 0.001
+  bf16: true
+  fused_adam: true
+  compile: true
+  collect_graphs: false
+  eval_every: 50
+  eval_games: 16384
+  eval_ref_path: runs/h64_ref_frozen_v3.pt
+  promote_threshold: 0.55
+  checkpoint_every: 50
+  snapshot_every: 50
+  teacher_prepass_collect: true
+  seat_swap_aug: false

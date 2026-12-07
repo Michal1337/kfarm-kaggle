@@ -1,0 +1,87 @@
+# prodphi_bc: value everything by WHAT IT PRODUCES, and melt nothing.
+#
+# An animal is worth the milk and manure it will still deliver; a crop is
+# worth the harvests it will still yield; neither is worth what it cost.
+# Seeds and land carry no cost basis either, so buying any of them is a flat
+# -price on every day of the season and the net is exactly (output - price).
+# Every stream is gated on whether what it prices can still arrive AND be
+# sold before the bell, so all of it reaches zero on its own -- which is why
+# there is no melt. The one terminal rule left is to drop unsold produce on
+# the final step, rather than taxing held stock all season and punishing the
+# end-game scarcity selling the ladder's best games live on.
+#
+# Per-turn: every asset carries a ramp toward its next payout, so holding a
+# working farm pays on every turn instead of once at midnight.
+# Live state only: doing the daily chores is worth exactly zero; what moves
+# phi is a feed actually missed or produce actually destroyed.
+# tile_discount 1.0 -- no haircut on tile-bound value for now.
+run_name: prodphi_bc
+out_dir: runs
+device: auto
+
+env:
+  backend: torch
+  n_envs: 8192
+  reward_mode: margin_econ
+  seed0: 211
+  stagger: true
+  econ_melt_turns: 0
+  margin_econ_symlog: true
+  margin_econ_pot: sqrt
+  margin_econ_beta: 0.0
+  margin_econ_own_src: wealth
+  phi_liquid: true
+  phi_stream_beta: 1.0
+  phi_stream_tiers: true
+  phi_manure_beta: 1.0
+  phi_crop_streams: true
+  phi_animal_produce_only: true
+  phi_crop_produce_only: true
+  phi_terminal_zero: true
+  phi_tile_discount: 1.0
+  ref_state_frac: 0.0
+  start_endowment_frac: 0.0
+  value_land: false
+model:
+  arch: v2
+  board_grid: 5
+  embed_dim: 128
+  depth: 4
+  n_heads: 8
+  mlp_ratio: 4.0
+  mixture_k: 4
+  amount_stats: sampled
+  aux_margin: false
+ppo:
+  total_updates: 8000
+  horizon: 64
+  ppo_epochs: 1
+  minibatch_size: 8192
+  gamma: 1.0
+  gae_lambda: 0.95
+  value_lambda: 0.99
+  clip_coef: 0.2
+  vf_clip_coef: 1.0
+  vf_coef: 0.5
+  ent_coef: 0.0001
+  aux_margin_coef: 0.0
+  max_grad_norm: 0.5
+  target_kl: 0.03
+  normalize_advantages: false
+  lr: 0.0001
+  lr_schedule: flat
+  lr_min_ratio: 0.1
+  warmup_updates: 30
+  teacher_kl_coef: 0.001
+  bf16: true
+  fused_adam: true
+  compile: true
+  collect_graphs: false
+  eval_every: 50
+  eval_games: 16384
+  eval_ref_path: runs/h64_ref_frozen.pt
+  promote_threshold: 0.55
+  checkpoint_every: 50
+  snapshot_every: 500
+  teacher_prepass_collect: true
+  seat_swap_aug: false

@@ -1,0 +1,86 @@
+# bc3_land_t10_r2 (2026-09-12): D's reward at A's LAYOUT, trained FROM THE
+# CLONE, so the DDP confound is removed with no mixed history.
+# value_land true, phi_tile_discount 1.0, sqrt, sign 1.0 -- identical to D.
+# TWO ranks x 8192 envs: 16384 total as in every arm, and 128 optimizer steps
+# per update on 8192 games each, which is exactly A's schedule.
+#
+# Why: at matched UPDATES A gets twice the gradient steps (128 vs D's 64) and
+# D's win rate over A eroded 99.9 -> 94.3 -> 90.2 -> 87.9 -> 76.0 across
+# updates 600 to 2000. At matched GRADIENT STEPS D looked far ahead instead,
+# but there it had consumed twice the data per step. Neither axis is neutral,
+# so this arm matches updates, gradient steps, batch size and data all at
+# once against A.
+# The four-rank D (runs/bc3_land_tile10, u2067 with its 600/1000/1200/1500/
+# 2000 snapshots) is untouched -- every head-to-head result so far refers to
+# THAT run, not this one.
+run_name: bc3_land_t10_r2
+out_dir: runs
+device: auto
+
+env:
+  backend: torch
+  n_envs: 8192
+  reward_mode: margin_econ
+  seed0: 417
+  stagger: true
+  econ_melt_turns: 0
+  margin_econ_symlog: true
+  margin_econ_pot: sqrt
+  margin_econ_beta: 0.0
+  margin_econ_own_src: wealth
+  phi_liquid: true
+  phi_stream_beta: 1.0
+  phi_stream_tiers: true
+  phi_manure_beta: 1.0
+  phi_crop_streams: true
+  phi_animal_produce_only: true
+  phi_crop_produce_only: true
+  phi_terminal_zero: true
+  phi_tile_discount: 1.0
+  ref_state_frac: 0.0
+  start_endowment_frac: 0.0
+  value_land: true
+  margin_econ_sign_coef: 1.0
+model:
+  arch: v2
+  board_grid: 5
+  embed_dim: 128
+  depth: 4
+  n_heads: 8
+  mlp_ratio: 4.0
+  mixture_k: 4
+  amount_stats: sampled
+  aux_margin: false
+ppo:
+  total_updates: 8000
+  horizon: 64
+  ppo_epochs: 1
+  minibatch_size: 8192
+  gamma: 1.0
+  gae_lambda: 0.95
+  value_lambda: 0.99
+  clip_coef: 0.2
+  vf_clip_coef: 1.0
+  vf_coef: 0.5
+  ent_coef: 0.0001
+  aux_margin_coef: 0.0
+  max_grad_norm: 0.5
+  target_kl: 0.03
+  normalize_advantages: false
+  lr: 0.0001
+  lr_schedule: flat
+  lr_min_ratio: 0.1
+  warmup_updates: 30
+  teacher_kl_coef: 0.001
+  bf16: true
+  fused_adam: true
+  compile: true
+  collect_graphs: false
+  eval_every: 50
+  eval_games: 16384
+  eval_ref_path: runs/h64_ref_frozen_v3.pt
+  promote_threshold: 0.55
+  checkpoint_every: 50
+  snapshot_every: 50
+  teacher_prepass_collect: true
+  seat_swap_aug: false

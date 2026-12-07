@@ -1,0 +1,94 @@
+# v2 architecture pilot: first training run of the OWL-ladder rebuild
+# (net2/spec2, docs/REBUILD.md). Purpose: (1) does the new stack train on
+# real hardware, (2) what is the sps at grid 10 / T=273, (3) does the
+# gate->verb->pointer->amount ladder find the economy from scratch.
+# Reward recipe = F1 (proven): sqrt melted-gap + terminal sign, phi_liquid,
+# value_land. Same scale class as expF1_v3 (d128 x depth4) so the from-
+# scratch comparison against the old arch's trajectory is honest.
+# expV2ref: expV2b's stack (fixed init, mixture_k 4, grid 5) + the
+# v3ref REFERENCE-STATE curriculum (70% of episodes start from recorded
+# mid-game farms) -- the proven animal-economy starter. hopper-2 MIG
+# (.venv torch 2.5.1): full compile + collect graphs, both proven there.
+# expV2b (bare, stud-3) is the no-curriculum control.
+# expV2b: FIXED INIT (v2-native: log-spaced small purchase amounts,
+# per-head spend budget, land -5 -- see net2.py init + REBUILD.md) +
+# mixture_k 4 (OWL's shipped value; halves grid cost in update AND
+# teacher prepass). Grid-5 stem-key pointer + collect graphs (both
+# measured). Main v2 line on stud-3.
+# grid-5 arm: conv-pooled board (T 273->123, ~2.5x trunk) with the
+# STEM-KEY pointer (K/V from raw per-tile stems; content-aware,
+# context-free keys). collect_graphs on. Same MIG silicon as
+# expV2_graphs -> direct sps and learning-curve comparison.
+# (was: collect_graphs A/B note)  Primary question is
+# CORRECTNESS of reduce-overhead graphs over the sampling ladder (RNG in
+# the graphed region) -- entropy/kl must match the pilot's trajectory.
+# Measured pilot split: collect 14.6s / update 36.0s, so graphs cap out
+# around +20% total; the update grids are the real cost.
+run_name: expV2ref
+out_dir: runs
+device: auto
+
+env:
+  backend: torch
+  n_envs: 8192
+  reward_mode: margin_econ
+  seed0: 127
+  stagger: true
+  econ_melt_turns: 720
+  margin_econ_symlog: true
+  margin_econ_pot: sqrt
+  margin_econ_beta: 0.0
+  margin_econ_own_src: wealth
+  phi_liquid: true
+  ref_state_bank: bc/states/ref_states_v1.pt
+  # 0.7 -> 0.5 (2026-08-25): second bare-eval erosion episode (band
+  # 53.9 -> 29.3 over 5 evals while train money held 107k+) — the
+  # estate 70% starves bare-opening gradient. Shift share bareward.
+  ref_state_frac: 0.5
+  value_land: true
+
+model:
+  arch: v2
+  board_grid: 5
+  embed_dim: 128
+  depth: 4
+  n_heads: 8
+  mlp_ratio: 4.0
+  mixture_k: 4
+  # sampled REQUIRED fleet-wide: the device-side assert (3 strikes:
+  # dense/ref u322+u333, dense/bare+ent u867 Triton kernel) only ever
+  # hits exact-grid arms; sampled arms never asserted. Resume-safe.
+  amount_stats: sampled
+  aux_margin: false
+
+ppo:
+  total_updates: 8000
+  horizon: 64
+  ppo_epochs: 1
+  minibatch_size: 8192
+  gamma: 1.0
+  gae_lambda: 0.95
+  clip_coef: 0.2
+  vf_clip_coef: 1.0
+  vf_coef: 0.5
+  ent_coef: 0.000001
+  aux_margin_coef: 0.0
+  max_grad_norm: 0.5
+  target_kl: 0.03
+  normalize_advantages: false
+  lr: 0.0001
+  lr_schedule: flat
+  lr_min_ratio: 0.1
+  warmup_updates: 30
+  teacher_kl_coef: 0.001
+  bf16: true
+  fused_adam: true
+  compile: true
+  collect_graphs: false
+  eval_every: 50
+  eval_games: 16384
+  promote_threshold: 0.55
+  checkpoint_every: 50
+  snapshot_every: 500
+  teacher_prepass_collect: true
+  seat_swap_aug: true

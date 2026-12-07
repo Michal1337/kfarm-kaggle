@@ -1,0 +1,99 @@
+# bc10m_ch8_phimax: CONTINUATION of bc10m_ch8 (the 10M, d320/8h/L8, 11.0M params) from
+# its checkpoint_latest (u12600: weights, optimizer, last best u12450, counter kept) with the
+# reward switched from prodphi to PHIMAX: the four max-efficiency value rules
+# (phi_stream_max, phi_crop_oneshot_max, phi_crop_recur_max, phi_first_cycle_fix), as
+# configs/bc7_phimax.yaml. Everything else unchanged (cap best reference, eval every 50,
+# lr 5e-5, minibatch 65536). Why (2026-09-25 h2h, 4096 games, same bc7 clone, only these
+# flags differ): phimax won 65.3 / 66.0 / 33.8 at u500 / u1000 / u1500, best-vs-best
+# (u1450 vs u1500) 61.4.
+run_name: bc10m_ch8_phimax
+out_dir: runs
+device: auto
+
+env:
+  backend: torch
+  n_envs: 8192
+  n_envs_total: 16384
+  compile_env_max_envs: 1024   # obs/unit compile OFF at 2048/rank (8 slices), as at 4096/rank        # GLOBAL, unchanged from the baseline
+  reward_mode: margin_econ
+  seed0: 413
+  stagger: true
+  econ_melt_turns: 0
+  margin_econ_symlog: true
+  margin_econ_pot: symlog
+  margin_econ_beta: 0.0
+  margin_econ_own_src: wealth
+  opp_sell_feat: true    # channel 8 ON (decided 2026-09-20)
+  track_visible_cap: true   # capped tracker: beat uncapped 95.5 / 98.6 at u500 / u1000
+  mask_shed_room: false     # DROP into a full shed legal: beat the forbidding mask 78.4 / 94.3
+  phi_liquid: true
+  phi_stream_beta: 1.0
+  phi_stream_tiers: true
+  phi_stream_max: true        # PHIMAX: animals at max efficiency
+  phi_manure_beta: 1.0
+  phi_crop_streams: true
+  phi_crop_oneshot_max: true  # PHIMAX: wheat/carrot/melon: every window watering to come
+  phi_crop_recur_max: true    # PHIMAX: tomato/strawberry: fertiliser window doubled in full
+  phi_first_cycle_fix: true   # PHIMAX: no ramp drop the night before a first delivery
+  phi_animal_produce_only: true
+  phi_crop_produce_only: true
+  phi_terminal_zero: true
+  phi_tile_discount: 1.0
+  ref_state_frac: 0.0
+  start_endowment_frac: 0.0
+  value_land: true
+  margin_econ_sign_coef: 0.0
+model:
+  arch: v2
+  board_grid: 5
+  embed_dim: 320
+  depth: 8
+  n_heads: 8          # head_dim 40
+  head_hidden: false   # heads read the trunk directly, no per-head hidden layer
+  mlp_ratio: 2.0
+  mixture_k: 4
+  amount_stats: sampled
+  aux_margin: false
+ppo:
+  total_updates: 40000    # raised 2026-09-22: the run decides how far it goes; 16000 would have stopped it ~Sep 25
+  horizon: 64
+  ppo_epochs: 1
+  minibatch_size: 8192
+  minibatch_global: 131072   # GLOBAL. 32768 to u2000; doubled at u2000 (2026-09-21) when
+  grad_accum: 4              # 2026-09-26: moved to 4x 4g slices (memory), accum 2; 4 from the
+                             # 2026-09-28 handover (batch doubled, chunk stays 8192 rows/slice)
+                             # promotions stalled (5 misses in a row, entropy 1.7): 32
+                             # optimizer steps per update instead of 64, same rows.
+                             # 131072 from the 2026-09-28 handover (~u18300, user): 16 steps
+  gamma: 1.0
+  gae_lambda: 0.99    # unified lambda grid
+  value_lambda: 0.99
+  clip_coef: 0.2
+  vf_clip_coef: 1.0
+  vf_coef: 0.5
+  ent_coef: 0.0                # 1e-4 until the 2026-09-28 handover (user: drop to 0; submissions play argmax)
+  aux_margin_coef: 0.0
+  max_grad_norm: 0.5
+  target_kl: 0.03
+  normalize_advantages: false
+  lr: 0.000025               # 1e-4 to u3400; 5e-5 from the promotion after the u3150 dip (2026-09-21);
+                             # 2.5e-5 from the 2026-09-28 handover (user). Resume applies it (ppo.py)
+  lr_schedule: flat
+  lr_min_ratio: 0.1
+  warmup_updates: 30
+  teacher_kl_coef: 0.001
+  bf16: true
+  fused_adam: true
+  compile: true
+  collect_graphs: false
+  eval_every: 50
+  eval_games: 16384
+  # 2026-09-23 (continuation from ~u9580): the reference is the cap run's
+  # best (bc6_ch8_drop_cap last_best, frozen copy); l99h64_ref_2650 was
+  # saturated at ref_wr 1.000 since before u6500
+  eval_ref_path: runs/cap_last_best_ref.pt   # built at its own architecture
+  promote_threshold: 0.55
+  checkpoint_every: 50
+  snapshot_every: 50
+  teacher_prepass_collect: true
+  seat_swap_aug: false

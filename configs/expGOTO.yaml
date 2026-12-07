@@ -1,0 +1,81 @@
+# expENDOW + the GOTO action. Everything else identical, so this is a clean
+# read on whether targeted movement is what unlocks animals.
+#
+# Why GOTO: every crop op acts on the tile the unit already occupies, so crop
+# farming needs no navigation — but units teleport home each night and animal
+# upkeep must RETURN to one specific tile daily, which under 4 single-step
+# moves is a random walk to a point target. Measured on the pre-GOTO policy:
+# 3.8 animals bought into the shed and 2.5 structures built per game, and
+# ZERO ever transported to a structure. OWL hit the same wall and solved it
+# the same way: their actions name a target entity and the engine computes
+# the launch ray, instead of the policy emitting raw angles.
+#
+# GOTO moves ONE tile per turn along the shortest path (movement is bounded
+# only by board edges, so a greedy Manhattan step is exact) and grounds to
+# the identical engine order a manual move would produce — parity-verified.
+run_name: expGOTO
+out_dir: runs
+device: auto
+
+env:
+  backend: torch
+  n_envs: 8192          # per rank
+  reward_mode: margin_econ
+  seed0: 271
+  stagger: true
+  margin_econ_symlog: true
+  margin_econ_pot: linear
+  margin_econ_cap: 200000.0
+  margin_econ_own_src: wealth
+  margin_econ_beta: 1.0
+  margin_econ_gap_coef: 0.0
+  margin_econ_sign_coef: 0.0
+  econ_melt_turns: 0
+  value_land: true
+  start_endowment_frac: 0.3
+  start_endowment_animals: 3
+  start_endowment_quads: 2
+  start_endowment_wheat: 20
+
+model:
+  arch: joint
+  embed_dim: 128
+  depth: 4
+  n_heads: 8
+  mlp_ratio: 4.0
+  sell_mixture_k: 3
+  aux_margin: false
+  init_mode: budget
+  init_chain_bias: 2.5
+
+ppo:
+  total_updates: 8000
+  horizon: 64
+  ppo_epochs: 1
+  minibatch_size: 8192
+  gamma: 1.0
+  gae_lambda: 0.95
+  clip_coef: 0.2
+  vf_clip_coef: 1.0
+  vf_coef: 0.5
+  ent_coef: 0.0
+  aux_margin_coef: 0.0
+  max_grad_norm: 0.5
+  target_kl: 0.03
+  normalize_advantages: true
+  lr: 0.0003
+  lr_schedule: flat
+  lr_min_ratio: 0.1
+  warmup_updates: 30
+  teacher_kl_coef: 0.001
+  bf16: true
+  fused_adam: true
+  compile: true
+  collect_graphs: true
+  eval_every: 50
+  eval_games: 16384
+  promote_threshold: 0.55
+  checkpoint_every: 50
+  snapshot_every: 500
+  teacher_prepass_collect: true
+  seat_swap_aug: true

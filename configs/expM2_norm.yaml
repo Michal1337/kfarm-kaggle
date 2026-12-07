@@ -1,0 +1,54 @@
+# M2: M1 (margin_econ cold start, ent 1e-6) + normalize_advantages: true.
+# M1 stalled at pg ~1e-4: antisymmetrization cancels common-mode dphi, the
+# surviving gap signal is ~100x below econ scale (|marg| < 1 coin). Unit-
+# variance advantages make the gradient scale-free: learn from the batch
+# RANKING (which seat's exploration made more gap), whatever the raw scale.
+run_name: expM2_norm
+out_dir: runs
+device: auto
+
+env:
+  backend: torch
+  n_envs: 8192          # per rank
+  reward_mode: margin_econ
+  seed0: 101
+  stagger: true
+
+model:
+  arch: joint
+  embed_dim: 128
+  depth: 4
+  n_heads: 8
+  mlp_ratio: 4.0
+  sell_mixture_k: 3
+  aux_margin: true
+
+ppo:
+  total_updates: 1000
+  horizon: 64
+  ppo_epochs: 1
+  minibatch_size: 8192
+  gamma: 1.0
+  gae_lambda: 0.95
+  clip_coef: 0.2
+  vf_clip_coef: 0.2
+  vf_coef: 0.5
+  ent_coef: 0.000001
+  aux_margin_coef: 0.25
+  max_grad_norm: 0.5
+  target_kl: 0.03
+  normalize_advantages: true
+  lr: 0.0003
+  lr_schedule: flat
+  lr_min_ratio: 0.1
+  warmup_updates: 30
+  teacher_kl_coef: 0.001
+  bf16: true
+  fused_adam: true
+  compile: true
+  collect_graphs: true
+  eval_every: 200
+  eval_games: 16384
+  promote_threshold: 0.70
+  checkpoint_every: 50
+  snapshot_every: 500

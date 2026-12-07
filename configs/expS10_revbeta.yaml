@@ -1,0 +1,65 @@
+# S10: revenue-beta (user spec) - S8 sqrt recipe + beta 0.5 on CUMULATIVE
+# SELL REVENUE, warm from the frozen gate-2200 champion. Objective:
+#   sqrt(gap) + sign(margin) + 0.5*sqrt(total_srev/1000)
+# "Earned money, not farming in general": every realized sale pays the
+# moment it lands, spending is never punished (unlike money-balance beta,
+# which would tax the plots/hires we want), asset hoarding earns nothing.
+# The gap term + melt still teach banking; the revenue term supplies the
+# common-mode "both earn more" gradient the pure gap objective lacks
+# (S8's 22k plateau). Telescoping verified exact (error 0.0).
+run_name: expS10_revbeta
+out_dir: runs
+device: auto
+
+env:
+  backend: torch
+  n_envs: 8192          # per rank
+  reward_mode: margin_econ
+  seed0: 101
+  stagger: true
+  econ_melt_turns: 720
+  margin_econ_symlog: true
+  margin_econ_pot: sqrt
+  margin_econ_beta: 0.5
+  margin_econ_own_src: revenue
+
+model:
+  arch: joint
+  embed_dim: 128
+  depth: 4
+  n_heads: 8
+  mlp_ratio: 4.0
+  sell_mixture_k: 3
+  aux_margin: true
+
+ppo:
+  total_updates: 4000
+  horizon: 64
+  ppo_epochs: 1
+  minibatch_size: 8192
+  gamma: 1.0
+  gae_lambda: 0.95
+  clip_coef: 0.2
+  vf_clip_coef: 1.0
+  vf_coef: 0.5
+  ent_coef: 0.000001
+  aux_margin_coef: 0.25
+  max_grad_norm: 0.5
+  target_kl: 0.03
+  normalize_advantages: false
+  lr: 0.0003
+  lr_schedule: flat
+  lr_min_ratio: 0.1
+  warmup_updates: 30
+  teacher_kl_coef: 0.001
+  bf16: true
+  fused_adam: true
+  compile: true
+  collect_graphs: true
+  eval_every: 50
+  eval_games: 16384
+  promote_threshold: 0.55
+  checkpoint_every: 50
+  snapshot_every: 500
+  teacher_prepass_collect: true
+  seat_swap_aug: true

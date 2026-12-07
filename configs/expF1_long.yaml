@@ -1,0 +1,97 @@
+# FROM SCRATCH, long run. Terminal + gap potential only — NO own-wealth term.
+#
+#   r = d(sqrt((phi_melt_i - phi_melt_j)/1000))      gap on MELTED wealth
+#     + sign(m_i - m_j) at the bell
+#
+# beta 0 drops the own-wealth term. That term was the half of F1 that
+# opposed liquidation: selling is a swap of assets for cash, so it only
+# pays if phi values the assets at what they actually fetch. With phi_liquid
+# it now does, but the term is off here anyway so the question does not
+# arise — this is S8's reward, the one that actually banked 22.2k, on top of
+# the corrected phi. The own term can come back later on evidence.
+#
+# File/run name kept as expF1_long so the cluster scripts keep working; the
+# reward here is S8's, not F1's.
+#
+# Also: aux margin head OFF, and this runs the full 8000 updates.
+#
+# ent_coef 1e-6 is the from-scratch value (B4 A/B beat 1e-5). The entropy
+# collapse that killed F2 was BC-specific: a clone starts sharp at ent ~2.2
+# and has somewhere to fall. From scratch entropy starts ~32 and the whole
+# S-lineage ran 1e-6 without collapsing.
+#
+# init_mode budget is load-bearing from scratch: at uniform/zero init the
+# land head buys both plots by turn 2 (4000 coins) and the hire head bleeds
+# wages, measured at 2.2 plots/seat under every prior init.
+#
+# aux OFF must be written explicitly — the defaults are aux_margin true /
+# aux_margin_coef 0.25, so omitting these keys turns the head ON.
+run_name: expF1_long
+out_dir: runs
+device: auto
+
+env:
+  backend: torch
+  n_envs: 8192          # per rank
+  reward_mode: margin_econ
+  seed0: 127
+  stagger: true
+  econ_melt_turns: 720
+  margin_econ_symlog: true
+  margin_econ_pot: sqrt
+  margin_econ_beta: 0.0        # no own-wealth term: terminal + gap phi only
+  margin_econ_own_src: wealth  # inert while beta is 0
+  # value stock at what selling it would actually fetch. Under the old
+  # mark-to-market phi every sale booked a loss (sell 200 melons: bank the
+  # cash, phi falls 23,473) because unsold stock was re-marked down too.
+  # Melt then punished holding and own-wealth punished selling, so neither
+  # action paid — the money~=0 equilibrium. Measured after the fix: selling
+  # a whole hoard moves phi by exactly 0.
+  phi_liquid: true
+  # quadrants counted in phi at cumulative purchase price. Without this a
+  # 4000-coin plot leaves phi and never comes back, so the potential punishes
+  # land purchase; with it, land is a neutral swap. Measured: policies buy
+  # land voluntarily (quads 2.2-2.3 vs 1.99 inheritance-only).
+  value_land: true
+
+model:
+  arch: joint
+  embed_dim: 128
+  depth: 4
+  n_heads: 8
+  mlp_ratio: 4.0
+  sell_mixture_k: 3
+  aux_margin: false
+  init_mode: budget
+
+ppo:
+  total_updates: 8000
+  horizon: 64
+  ppo_epochs: 1
+  minibatch_size: 8192
+  gamma: 1.0
+  gae_lambda: 0.95
+  clip_coef: 0.2
+  vf_clip_coef: 1.0
+  vf_coef: 0.5
+  ent_coef: 0.000001
+  aux_margin_coef: 0.0
+  max_grad_norm: 0.5
+  target_kl: 0.03
+  normalize_advantages: false
+  lr: 0.0003
+  lr_schedule: flat
+  lr_min_ratio: 0.1
+  warmup_updates: 30
+  teacher_kl_coef: 0.001
+  bf16: true
+  fused_adam: true
+  compile: true
+  collect_graphs: true
+  eval_every: 50
+  eval_games: 16384
+  promote_threshold: 0.55
+  checkpoint_every: 50
+  snapshot_every: 500
+  teacher_prepass_collect: true
+  seat_swap_aug: true

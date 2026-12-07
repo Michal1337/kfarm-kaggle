@@ -1,0 +1,85 @@
+# A/B arm of configs/expF1_long.yaml: LINEAR gap potential instead of sqrt.
+# Identical in every other respect, same seed, so the pair isolates the
+# potential shape.
+#
+#   r = d((phi_melt_i - phi_melt_j) / 20000)   linear, uncompressed
+#     + sign(m_i - m_j) at the bell
+#
+# Why linear: sqrt's marginal pay falls 5x between a 1k and a 26k margin
+# (1/(2*sqrt) decay), and 26k is where every run of ours has plateaued —
+# going 26k->27k pays a fifth of what 1k->2k paid. Linear pays the same for
+# every coin at every altitude, so ambition does not decay.
+# What it gives up: sqrt's slope diverges at gap 0, and mirror self-play
+# sits at parity permanently. That cusp is the recorded reason S8 climbed —
+# small unilateral edges get 3-10x credit, so parity stops being a flat
+# direction. Linear weights a 100-coin edge at parity the same as at a 40k
+# lead, which is where symlog and raw both stalled.
+#
+# cap 20000, NOT 200000. The cap silently reweights the terminal sign, which
+# is +-1 regardless: at cap 200k a 26k margin is worth 0.13 dense against a
+# 1.0 sign, so the sign outweighs the whole economy 8:1 and the reward is
+# effectively pure win/loss (the W-series subsistence trap). At cap 1000 a
+# 26k margin is worth 26, and vf_clip_coef 1.0 lets the critic move only 1.0
+# per update — the M1 blowup where the critic ran ~70 updates behind each
+# cycle. At 20k a 26k margin is worth 1.3: comparable to the sign, and in a
+# range the critic can track.
+run_name: expF1_lin
+out_dir: runs
+device: auto
+
+env:
+  backend: torch
+  n_envs: 8192          # per rank
+  reward_mode: margin_econ
+  seed0: 127            # same as expF1_long: paired comparison
+  stagger: true
+  econ_melt_turns: 720
+  margin_econ_symlog: true
+  margin_econ_pot: linear
+  margin_econ_cap: 20000.0
+  margin_econ_beta: 0.0        # no own-wealth term: terminal + gap phi only
+  margin_econ_own_src: wealth  # inert while beta is 0
+  value_land: true
+  phi_liquid: true
+
+model:
+  arch: joint
+  embed_dim: 128
+  depth: 4
+  n_heads: 8
+  mlp_ratio: 4.0
+  sell_mixture_k: 3
+  aux_margin: false
+  init_mode: budget
+
+ppo:
+  total_updates: 8000
+  horizon: 64
+  ppo_epochs: 1
+  minibatch_size: 8192
+  gamma: 1.0
+  gae_lambda: 0.95
+  clip_coef: 0.2
+  vf_clip_coef: 1.0
+  vf_coef: 0.5
+  ent_coef: 0.000001
+  aux_margin_coef: 0.0
+  max_grad_norm: 0.5
+  target_kl: 0.03
+  normalize_advantages: false
+  lr: 0.0003
+  lr_schedule: flat
+  lr_min_ratio: 0.1
+  warmup_updates: 30
+  teacher_kl_coef: 0.001
+  bf16: true
+  fused_adam: true
+  compile: true
+  collect_graphs: true
+  eval_every: 50
+  eval_games: 16384
+  promote_threshold: 0.55
+  checkpoint_every: 50
+  snapshot_every: 500
+  teacher_prepass_collect: true
+  seat_swap_aug: true

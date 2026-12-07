@@ -1,0 +1,86 @@
+# prodphi_bc_own: the OWN-ONLY sqrt reward (no gap, no sign) on the BC
+# clone init instead of fresh weights. Everything else identical to
+# prodphi_scratch_own: no reference states, no league, standard teacher,
+# lr 5e-5, ent 3e-4, nosign, h256, obs v3, fixed phi. Seeded by copying
+# bc2_clone_100k_v3.pt in as the resume checkpoint (model-only; optimizer
+# fresh, update counter from 0). Note ent 3e-4 on a BC-descended policy
+# historically held entropy near 9 -- watch whether it sharpens.
+run_name: prodphi_bc_own
+out_dir: runs
+device: auto
+
+env:
+  backend: torch
+  n_envs: 2048
+  reward_mode: margin_econ
+  seed0: 211
+  stagger: true
+  econ_melt_turns: 0
+  margin_econ_symlog: true
+  margin_econ_pot: sqrt
+  margin_econ_gap_coef: 0.0
+  margin_econ_beta: 1.0
+  margin_econ_sign_coef: 0.0
+  margin_econ_own_src: wealth
+  # switched 09-03 (user): LINEAR own potential, cap 200000 -> pot = own/200k,
+  # every coin equal, no sqrt cusp. Signal is ~11x smaller than sqrt at 75k
+  # (a +1000-coin gain = +0.005); the from-scratch cell died at this scale
+  # (rstd 0.0014) but this policy is already competent -- watch rstd/entropy.
+  margin_econ_own_pot: linear
+  margin_econ_cap: 200000
+  phi_liquid: true
+  phi_stream_beta: 1.0
+  phi_stream_tiers: true
+  phi_manure_beta: 1.0
+  phi_crop_streams: true
+  phi_animal_produce_only: true
+  phi_crop_produce_only: true
+  phi_terminal_zero: true
+  phi_tile_discount: 1.0
+  ref_state_frac: 0.0
+  start_endowment_frac: 0.0
+  value_land: false
+model:
+  arch: v2
+  init_mode: budget
+  board_grid: 5
+  embed_dim: 128
+  depth: 4
+  n_heads: 8
+  mlp_ratio: 4.0
+  mixture_k: 4
+  amount_stats: sampled
+  aux_margin: false
+ppo:
+  total_updates: 8000
+  horizon: 256
+  ppo_epochs: 1
+  minibatch_size: 8192
+  gamma: 1.0
+  gae_lambda: 1.0
+  value_lambda: 1.0
+  clip_coef: 0.2
+  vf_clip_coef: 1.0
+  vf_coef: 0.5
+  ent_coef: 0.0001   # 09-04 restart: lowered from 3e-4
+  aux_margin_coef: 0.0
+  max_grad_norm: 0.5
+  target_kl: 0.03
+  normalize_advantages: true   # 09-03: option 3 -- pg scale independent of reward scale
+  lr: 0.00005
+  lr_schedule: flat
+  lr_min_ratio: 0.1
+  warmup_updates: 30
+  teacher_kl_coef: 0.001
+  bf16: true
+  fused_adam: true
+  compile: true
+  collect_graphs: false
+  eval_every: 50
+  eval_games: 16384
+  eval_ref_path: runs/h64_ref_frozen_v3.pt
+  promote_threshold: 0.55
+  checkpoint_every: 50
+  snapshot_every: 500
+  teacher_prepass_collect: true
+  seat_swap_aug: false

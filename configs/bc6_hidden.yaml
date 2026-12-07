@@ -1,0 +1,86 @@
+# bc6: the head-layout A/B repeated at a width that is not handicapped.
+# bc5_flat (d152, 8 heads) beat bc5_main 74.0 then 94.3 percent, but it was
+# doing it at 1.80x the cost for nothing: 152/8 = head_dim 19, and the fused
+# attention kernels need a multiple of 8, so every block fell back to the
+# math path (measured on one H100: 275.94 ms vs 153.58 for bc5_main at the
+# same parameter count). d160 with 4 heads gives head_dim 40 and runs at
+# 151.52 ms, level with bc5_main, so this pair costs what the baseline cost.
+# The two arms differ in ONE thing, the per-head hidden layer:
+#   bc6_flat    2,002,075 params
+#   bc6_hidden  2,388,475 params
+# Everything else -- recipe, shards, eval reference -- is held fixed.
+run_name: bc6_hidden
+out_dir: runs
+device: auto
+
+env:
+  backend: torch
+  n_envs: 8192
+  n_envs_total: 16384        # GLOBAL, unchanged from the baseline
+  reward_mode: margin_econ
+  seed0: 413
+  stagger: true
+  econ_melt_turns: 0
+  margin_econ_symlog: true
+  margin_econ_pot: symlog
+  margin_econ_beta: 0.0
+  margin_econ_own_src: wealth
+  phi_liquid: true
+  phi_stream_beta: 1.0
+  phi_stream_tiers: true
+  phi_manure_beta: 1.0
+  phi_crop_streams: true
+  phi_animal_produce_only: true
+  phi_crop_produce_only: true
+  phi_terminal_zero: true
+  phi_tile_discount: 1.0
+  ref_state_frac: 0.0
+  start_endowment_frac: 0.0
+  value_land: true
+  margin_econ_sign_coef: 0.0
+model:
+  arch: v2
+  board_grid: 5
+  embed_dim: 160
+  depth: 4
+  n_heads: 4          # head_dim 40: on the fused-kernel path
+  head_hidden: true   # per-head Linear->GELU->Linear, as every arm before bc5_flat
+  mlp_ratio: 2.0
+  mixture_k: 4
+  amount_stats: sampled
+  aux_margin: false
+ppo:
+  total_updates: 8000
+  horizon: 64
+  ppo_epochs: 1
+  minibatch_size: 8192
+  minibatch_global: 32768    # GLOBAL, 2x the baseline's 16384
+  gamma: 1.0
+  gae_lambda: 0.99    # unified lambda grid
+  value_lambda: 0.99
+  clip_coef: 0.2
+  vf_clip_coef: 1.0
+  vf_coef: 0.5
+  ent_coef: 0.0001
+  aux_margin_coef: 0.0
+  max_grad_norm: 0.5
+  target_kl: 0.03
+  normalize_advantages: false
+  lr: 0.0001
+  lr_schedule: flat
+  lr_min_ratio: 0.1
+  warmup_updates: 30
+  teacher_kl_coef: 0.001
+  bf16: true
+  fused_adam: true
+  compile: true
+  collect_graphs: false
+  eval_every: 50
+  eval_games: 16384
+  eval_ref_path: runs/l99h64_ref_2650.pt   # a 128-dim frozen opponent;
+                        # the trainer builds it at its own architecture
+  promote_threshold: 0.55
+  checkpoint_every: 50
+  snapshot_every: 50
+  teacher_prepass_collect: true
+  seat_swap_aug: false

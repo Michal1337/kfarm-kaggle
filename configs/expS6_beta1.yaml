@@ -1,0 +1,61 @@
+# S6: S5 (melt 720 + symswap) + margin_econ_beta 1.0 — the absolute
+# own-potential term r += beta * d(symlog((phi_own-3000)/1000)). Probe-backed
+# (job 1750231): at beta=1 the 17k->0 collapse costs 1.7-1.9 sigma of episode
+# return noise at summit-altitude policies (0.5 was <1 sigma), while
+# win-dominance violations are 0.00% up to ~beta 1.8. Objective becomes
+# symlog(final margin) +- 1 + 1.0*symlog((final money-3000)/1000): parity
+# is no longer flat along the both-get-poorer axis — the anti-drop-zone arm.
+run_name: expS6_beta1
+out_dir: runs
+device: auto
+
+env:
+  backend: torch
+  n_envs: 8192          # per rank
+  reward_mode: margin_econ
+  seed0: 103
+  stagger: true
+  econ_melt_turns: 720
+  margin_econ_symlog: true
+  margin_econ_beta: 1.0
+
+model:
+  arch: joint
+  embed_dim: 128
+  depth: 4
+  n_heads: 8
+  mlp_ratio: 4.0
+  sell_mixture_k: 3
+  aux_margin: true
+
+ppo:
+  total_updates: 4000
+  horizon: 64
+  ppo_epochs: 1
+  minibatch_size: 8192
+  gamma: 1.0
+  gae_lambda: 0.95
+  clip_coef: 0.2
+  vf_clip_coef: 1.0
+  vf_coef: 0.5
+  ent_coef: 0.000001
+  aux_margin_coef: 0.25
+  max_grad_norm: 0.5
+  target_kl: 0.03
+  normalize_advantages: false
+  lr: 0.0003
+  lr_schedule: flat
+  lr_min_ratio: 0.1
+  warmup_updates: 30
+  teacher_kl_coef: 0.001
+  bf16: true
+  fused_adam: true
+  compile: true
+  collect_graphs: true
+  eval_every: 100
+  eval_games: 16384
+  promote_threshold: 0.55
+  checkpoint_every: 50
+  snapshot_every: 500
+  teacher_prepass_collect: true
+  seat_swap_aug: true

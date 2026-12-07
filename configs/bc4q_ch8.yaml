@@ -1,0 +1,85 @@
+# bc4q_ch8: the settled 2M recipe (d160/4h/L4/mlp2/flat, channel 8 on, capped
+# tracker, DROP into a full shed legal) from a clone trained ONLY on the 46
+# ladder games where a seat bought the FOURTH quadrant (47 seats of 3844 in
+# bc/shards7, winner or not). Every other line settles at exactly 3 quads;
+# this asks whether a policy that starts from four-quad play keeps it.
+# Fresh lr schedule: 1e-4 flat, base batch 32768 (the drop_cap levers were
+# mid-run changes tied to its own plateau, not part of the recipe).
+run_name: bc4q_ch8
+out_dir: runs
+device: auto
+
+env:
+  backend: torch
+  n_envs: 8192
+  n_envs_total: 16384        # GLOBAL, unchanged from the baseline
+  reward_mode: margin_econ
+  seed0: 413
+  stagger: true
+  econ_melt_turns: 0
+  margin_econ_symlog: true
+  margin_econ_pot: symlog
+  margin_econ_beta: 0.0
+  margin_econ_own_src: wealth
+  opp_sell_feat: true
+  track_visible_cap: true
+  mask_shed_room: false   # reader channel 8
+  phi_liquid: true
+  phi_stream_beta: 1.0
+  phi_stream_tiers: true
+  phi_manure_beta: 1.0
+  phi_crop_streams: true
+  phi_animal_produce_only: true
+  phi_crop_produce_only: true
+  phi_terminal_zero: true
+  phi_tile_discount: 1.0
+  ref_state_frac: 0.0
+  start_endowment_frac: 0.0
+  value_land: true
+  margin_econ_sign_coef: 0.0
+model:
+  arch: v2
+  board_grid: 5
+  embed_dim: 160
+  depth: 4
+  n_heads: 4          # head_dim 40: on the fused-kernel path
+  head_hidden: false   # heads read the trunk directly, no per-head hidden layer
+  mlp_ratio: 2.0
+  mixture_k: 4
+  amount_stats: sampled
+  aux_margin: false
+ppo:
+  total_updates: 20000
+  horizon: 64
+  ppo_epochs: 1
+  minibatch_size: 8192
+  minibatch_global: 32768
+  gamma: 1.0
+  gae_lambda: 0.99    # unified lambda grid
+  value_lambda: 0.99
+  clip_coef: 0.2
+  vf_clip_coef: 1.0
+  vf_coef: 0.5
+  ent_coef: 0.0001
+  aux_margin_coef: 0.0
+  max_grad_norm: 0.5
+  target_kl: 0.03
+  normalize_advantages: false
+  lr: 0.0001
+  lr_schedule: flat
+  lr_min_ratio: 0.1
+  warmup_updates: 30
+  teacher_kl_coef: 0.001
+  bf16: true
+  fused_adam: true
+  compile: true
+  collect_graphs: false
+  eval_every: 50
+  eval_games: 16384
+  eval_ref_path: runs/l99h64_ref_2650.pt   # a 128-dim frozen opponent;
+                        # the trainer builds it at its own architecture
+  promote_threshold: 0.55
+  checkpoint_every: 50
+  snapshot_every: 50
+  teacher_prepass_collect: true
+  seat_swap_aug: false

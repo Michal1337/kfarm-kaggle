@@ -1,0 +1,89 @@
+# scratch_own_land: from-scratch, OWN-ONLY potential (gap 0, beta 1, sign 0,
+# sqrt pot) + value_land TRUE. Single change from prodphi_scratch_own, which
+# is its exact control (that run: animals discovered at u76, 99 harvests and
+# 18 plants by u900, but NEVER banked a coin and never left quads=1).
+#
+# Rationale: of the two chains the phi deliberately leaves uncredited, LAND
+# is the one this fixes -- buying a quad becomes a neutral wealth swap
+# instead of a -2000 hole with a 100+-step payoff, so money finally has a
+# sink and the farm can grow past one quad. The other uncredited chain,
+# SALE (stock at par -> selling is a 0-reward step; only the terminal
+# write-off says sell, 700 steps out), is NOT addressed here -- melt would
+# be the fix and was not requested.
+#
+# Everything else identical to the control: fresh weights, budget init, no
+# reference states, no league, standard teacher, lr 5e-5, ent 3e-4, h256,
+# nosign, obs v3, normalize_advantages false.
+run_name: scratch_own_land
+out_dir: runs
+device: auto
+
+env:
+  backend: torch
+  n_envs: 2048
+  reward_mode: margin_econ
+  seed0: 211
+  stagger: true
+  econ_melt_turns: 0
+  margin_econ_symlog: true
+  margin_econ_pot: sqrt
+  margin_econ_gap_coef: 0.0
+  margin_econ_beta: 1.0
+  margin_econ_sign_coef: 0.0
+  margin_econ_own_src: wealth
+  phi_liquid: true
+  phi_stream_beta: 1.0
+  phi_stream_tiers: true
+  phi_manure_beta: 1.0
+  phi_crop_streams: true
+  phi_animal_produce_only: true
+  phi_crop_produce_only: true
+  phi_terminal_zero: true
+  phi_tile_discount: 1.0
+  ref_state_frac: 0.0
+  start_endowment_frac: 0.0
+  value_land: true
+model:
+  arch: v2
+  init_mode: budget
+  board_grid: 5
+  embed_dim: 128
+  depth: 4
+  n_heads: 8
+  mlp_ratio: 4.0
+  mixture_k: 4
+  amount_stats: sampled
+  aux_margin: false
+ppo:
+  total_updates: 8000
+  horizon: 256
+  ppo_epochs: 1
+  minibatch_size: 8192
+  gamma: 1.0
+  gae_lambda: 1.0
+  value_lambda: 1.0
+  clip_coef: 0.2
+  vf_clip_coef: 1.0
+  vf_coef: 0.5
+  ent_coef: 0.0003
+  aux_margin_coef: 0.0
+  max_grad_norm: 0.5
+  target_kl: 0.03
+  normalize_advantages: false
+  lr: 0.00005
+  lr_schedule: flat
+  lr_min_ratio: 0.1
+  warmup_updates: 30
+  teacher_kl_coef: 0.001
+  bf16: true
+  fused_adam: true
+  compile: true
+  collect_graphs: false
+  eval_every: 50
+  eval_games: 16384
+  eval_ref_path: runs/h64_ref_frozen_v3.pt
+  promote_threshold: 0.55
+  checkpoint_every: 50
+  snapshot_every: 500
+  teacher_prepass_collect: true
+  seat_swap_aug: false

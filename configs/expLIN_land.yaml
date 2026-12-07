@@ -1,0 +1,76 @@
+# Pure growth, from scratch, all the way. ONE term:
+#   r = d((money + assets + land - 3000) / 200000)
+# No gap term, no terminal sign, no melt — nothing competitive anywhere in
+# the reward. Linear /200k so the credit per coin is CONSTANT at every
+# altitude (5e-6): the compressed forms all decay as you get richer, which
+# is the measured plateau mechanism (probe on the champion: growth 2.6e-5
+# per coin vs competition 2.3e-4).
+# value_land ON: quadrant purchases are exactly wealth-neutral (verified
+# +0 at all three prices 1000/2000/4000). Every previous objective charged
+# land at full price, which is the structural reason no policy ever bought
+# a plot.
+# ent_coef 0 + normalize_advantages: with a 200k normalizer the raw reward
+# is ~160x smaller than the sqrt era, so even a 1e-6 entropy bonus
+# overpowered it and uniformized the policy (measured, expLIN_wealth v1).
+# Normalized advantages make the cap a pure geometry choice.
+run_name: expLIN_land
+out_dir: runs
+device: auto
+
+env:
+  backend: torch
+  n_envs: 8192          # per rank
+  reward_mode: margin_econ
+  seed0: 251
+  stagger: true
+  margin_econ_symlog: true      # potential-transform branch
+  margin_econ_pot: linear
+  margin_econ_cap: 200000.0
+  margin_econ_own_src: wealth   # money + assets, unmelted
+  margin_econ_beta: 1.0         # the only term
+  margin_econ_gap_coef: 0.0     # no dense competition
+  margin_econ_sign_coef: 0.0    # no terminal sign
+  econ_melt_turns: 0
+  value_land: true
+
+model:
+  arch: joint
+  embed_dim: 128
+  depth: 4
+  n_heads: 8
+  mlp_ratio: 4.0
+  sell_mixture_k: 3
+  aux_margin: false
+  init_mode: budget
+
+ppo:
+  total_updates: 8000
+  horizon: 64
+  ppo_epochs: 1
+  minibatch_size: 8192
+  gamma: 1.0
+  gae_lambda: 0.95
+  clip_coef: 0.2
+  vf_clip_coef: 1.0
+  vf_coef: 0.5
+  ent_coef: 0.0
+  aux_margin_coef: 0.0
+  max_grad_norm: 0.5
+  target_kl: 0.03
+  normalize_advantages: true
+  lr: 0.0003
+  lr_schedule: flat
+  lr_min_ratio: 0.1
+  warmup_updates: 30
+  teacher_kl_coef: 0.001
+  bf16: true
+  fused_adam: true
+  compile: true
+  collect_graphs: true
+  eval_every: 50
+  eval_games: 16384
+  promote_threshold: 0.55
+  checkpoint_every: 50
+  snapshot_every: 500
+  teacher_prepass_collect: true
+  seat_swap_aug: true

@@ -1,0 +1,71 @@
+# F1: THE consolidated reward (user directive: no more reward-hopping).
+# One function, self-sequencing, every term from a measured failure:
+#   r = d(sqrt((phi_melt_i - phi_melt_j)/1000))      gap on MELTED wealth
+#     + 0.25 * d(sqrt((phi_raw_i - 3000)/1000))      own on UNMELTED wealth
+#     + sign(m_i - m_j) at the bell
+# total = sqrt(margin/1000) + sign + 0.25*sqrt((money+farm-3000)/1000)
+# - own term: E1-proven ignition (pays the first seed, never cancels,
+#   no flat spot), churn-IMMUNE (transactions are neutral swaps; only
+#   production creates value — the S10 fertilizer-cycling lesson)
+# - gap term: S8-proven cusp defends parity summits; melt makes CASH the
+#   winning currency -> banking taught where it matters
+# - beta 0.25: own dominates at bootstrap (gap cancels there), ~25-30%
+#   share at maturity (competition rules; no complacency, no dominance
+#   violations per probe method)
+# This config: FROM SCRATCH — the consolidation test.
+run_name: expF1_scratch
+out_dir: runs
+device: auto
+
+env:
+  backend: torch
+  n_envs: 8192          # per rank
+  reward_mode: margin_econ
+  seed0: 127
+  stagger: true
+  econ_melt_turns: 720
+  margin_econ_symlog: true
+  margin_econ_pot: sqrt
+  margin_econ_beta: 0.25
+  margin_econ_own_src: wealth
+
+model:
+  arch: joint
+  embed_dim: 128
+  depth: 4
+  n_heads: 8
+  mlp_ratio: 4.0
+  sell_mixture_k: 3
+  aux_margin: true
+
+ppo:
+  total_updates: 4000
+  horizon: 64
+  ppo_epochs: 1
+  minibatch_size: 8192
+  gamma: 1.0
+  gae_lambda: 0.95
+  clip_coef: 0.2
+  vf_clip_coef: 1.0
+  vf_coef: 0.5
+  ent_coef: 0.000001
+  aux_margin_coef: 0.25
+  max_grad_norm: 0.5
+  target_kl: 0.03
+  normalize_advantages: false
+  lr: 0.0003
+  lr_schedule: flat
+  lr_min_ratio: 0.1
+  warmup_updates: 30
+  teacher_kl_coef: 0.001
+  bf16: true
+  fused_adam: true
+  compile: true
+  collect_graphs: true
+  eval_every: 50
+  eval_games: 16384
+  promote_threshold: 0.55
+  checkpoint_every: 50
+  snapshot_every: 500
+  teacher_prepass_collect: true
+  seat_swap_aug: true

@@ -1,0 +1,90 @@
+# bc3_land_tile10 (2026-09-11): the MISSING CELL of the 2x2, on the user's
+# instruction. value_land TRUE and phi_tile_discount 1.0.
+#
+#            land ON              land OFF
+#  tile 0.9  A bc3_prodphi        C bc3_noland_tile09
+#  tile 1.0  D bc3_land_tile10    B bc3_noland  (stopped u2020)
+#
+# D runs on the four MIG slices B just freed, four ranks x 4096 envs, so
+# B, C and D share a world size and every single-variable comparison inside
+# that trio is clean:
+#   D vs B  = value_land alone   (both tile 1.0)
+#   C vs B  = tile discount alone (both land off)
+# A stays the odd one out at two ranks x 8192; total envs is 16384 in all
+# four arms, so matched update == matched env steps everywhere.
+#
+# Context: at matched updates the mature head-to-head says land HELPS.
+# A beat B 56.5/66.2/92.6 percent at u1000/1200/1500 and beat C 95.8/70.2
+# at u1000/1200, reversing what self-play money, the gate and the promotion
+# rate all reported. D closes the grid and tests land against B directly.
+run_name: bc3_land_tile10
+out_dir: runs
+device: auto
+
+env:
+  backend: torch
+  n_envs: 4096
+  reward_mode: margin_econ
+  seed0: 401
+  stagger: true
+  econ_melt_turns: 0
+  margin_econ_symlog: true
+  margin_econ_pot: sqrt
+  margin_econ_beta: 0.0
+  margin_econ_own_src: wealth
+  phi_liquid: true
+  phi_stream_beta: 1.0
+  phi_stream_tiers: true
+  phi_manure_beta: 1.0
+  phi_crop_streams: true
+  phi_animal_produce_only: true
+  phi_crop_produce_only: true
+  phi_terminal_zero: true
+  phi_tile_discount: 1.0
+  ref_state_frac: 0.0
+  start_endowment_frac: 0.0
+  value_land: true
+  margin_econ_sign_coef: 1.0
+model:
+  arch: v2
+  board_grid: 5
+  embed_dim: 128
+  depth: 4
+  n_heads: 8
+  mlp_ratio: 4.0
+  mixture_k: 4
+  amount_stats: sampled
+  aux_margin: false
+ppo:
+  total_updates: 8000
+  horizon: 64
+  ppo_epochs: 1
+  minibatch_size: 8192
+  gamma: 1.0
+  gae_lambda: 0.95
+  value_lambda: 0.99
+  clip_coef: 0.2
+  vf_clip_coef: 1.0
+  vf_coef: 0.5
+  ent_coef: 0.0001
+  aux_margin_coef: 0.0
+  max_grad_norm: 0.5
+  target_kl: 0.03
+  normalize_advantages: false
+  lr: 0.0001
+  lr_schedule: flat
+  lr_min_ratio: 0.1
+  warmup_updates: 30
+  teacher_kl_coef: 0.001
+  bf16: true
+  fused_adam: true
+  compile: true
+  collect_graphs: false
+  eval_every: 50
+  eval_games: 16384
+  eval_ref_path: runs/h64_ref_frozen_v3.pt
+  promote_threshold: 0.55
+  checkpoint_every: 50
+  snapshot_every: 50
+  teacher_prepass_collect: true
+  seat_swap_aug: false

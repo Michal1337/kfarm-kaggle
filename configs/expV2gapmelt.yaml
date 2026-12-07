@@ -1,0 +1,83 @@
+# expV2gapmelt: expV2gap100k + CONVEX MELT (econ_melt_exp 0.5). Single
+# variable vs the running linear control. Softens the melts purchase tax
+# (a day-8 quad costs -287 instead of -533) and the mid-game holding
+# bleed that trains flat selling, while keeping the endgame write-off.
+#   reward  = GAP-DOMINANT (h64's objective: gap 1.0, NO own term). The
+#             own-dominant experiment is falsified — h64 beat lopromo
+#             12/12 head to head AND out-earned it (86.9k vs 79.3k),
+#             while lopromo's "record" 132k eval was pure extraction
+#             against a passive starter.
+#   credit  = h64 shape (h64/lam .95/N8192) + the two validated A/B
+#             wins: lr 1e-4 and value_lambda 0.99 (ev 0.45 -> 0.99).
+#   gates   = DETERMINISTIC, yardstick = the frozen h64 champion
+#             (eval_ref_path) instead of the saturated starter, so
+#             win-rate and the OPPONENT's money column are informative.
+#   deploy  = deterministic (default in main.py).
+# seat_swap_aug stays OFF (invalid on BC-descended policies).
+run_name: expV2gapmelt
+out_dir: runs
+device: auto
+
+env:
+  backend: torch
+  n_envs: 8192
+  reward_mode: margin_econ
+  seed0: 127
+  stagger: true
+  econ_melt_turns: 720
+  econ_melt_exp: 0.5
+  margin_econ_symlog: true
+  margin_econ_pot: sqrt
+  margin_econ_beta: 0.0
+  margin_econ_own_src: wealth
+  phi_liquid: true
+  phi_stream_beta: 0.5
+  phi_tile_discount: 0.9
+  ref_state_frac: 0.0
+  start_endowment_frac: 0.0
+  value_land: true
+
+model:
+  arch: v2
+  board_grid: 5
+  embed_dim: 128
+  depth: 4
+  n_heads: 8
+  mlp_ratio: 4.0
+  mixture_k: 4
+  amount_stats: sampled
+  aux_margin: false
+
+ppo:
+  total_updates: 8000
+  horizon: 64
+  ppo_epochs: 1
+  minibatch_size: 8192
+  gamma: 1.0
+  gae_lambda: 0.95
+  value_lambda: 0.99
+  clip_coef: 0.2
+  vf_clip_coef: 1.0
+  vf_coef: 0.5
+  ent_coef: 0.0001
+  aux_margin_coef: 0.0
+  max_grad_norm: 0.5
+  target_kl: 0.03
+  normalize_advantages: false
+  lr: 0.0001
+  lr_schedule: flat
+  lr_min_ratio: 0.1
+  warmup_updates: 30
+  teacher_kl_coef: 0.001
+  bf16: true
+  fused_adam: true
+  compile: true
+  collect_graphs: false
+  eval_every: 50
+  eval_games: 16384
+  eval_ref_path: runs/h64_ref_frozen.pt
+  promote_threshold: 0.55
+  checkpoint_every: 50
+  snapshot_every: 500
+  teacher_prepass_collect: true
+  seat_swap_aug: false

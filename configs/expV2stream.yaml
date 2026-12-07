@@ -1,0 +1,76 @@
+# expV2stream: STREAM-PREMIUM reward, NO reference states (pure self-play).
+# The primary test of the phi fix (docs/REBUILD.md, husbandry probe
+# 2026-08-25): phi_stream_beta credits a placed+fed animal's remaining
+# base deliveries in advance (buy/place become same-step visible);
+# phi_tile_discount 0.9 prices tile risk and pays pickup/harvest on
+# their step. Fork = frozen champion u2700 with a FRESH animal-gate head
+# (model AND last_best; scripts/gate_surgery.py -- the learned gate
+# proposed 0 commits in 11,504 probed steps, weights not bias).
+# Hypothesis under test: with a reward that can see animal value, bare
+# mirror self-play builds herds WITHOUT any curriculum. Everything else
+# identical to the champion recipe. Success = executed buys rising by
+# ~u100, then anim>0 in the training log (frac 0 -> every animal bought).
+run_name: expV2stream
+out_dir: runs
+device: auto
+
+env:
+  backend: torch
+  n_envs: 8192
+  reward_mode: margin_econ
+  seed0: 127
+  stagger: true
+  econ_melt_turns: 720
+  margin_econ_symlog: true
+  margin_econ_pot: sqrt
+  margin_econ_beta: 0.0
+  margin_econ_own_src: wealth
+  phi_liquid: true
+  phi_stream_beta: 0.5
+  phi_tile_discount: 0.9
+  ref_state_frac: 0.0
+  start_endowment_frac: 0.0
+  value_land: true
+
+model:
+  arch: v2
+  board_grid: 5
+  embed_dim: 128
+  depth: 4
+  n_heads: 8
+  mlp_ratio: 4.0
+  mixture_k: 4
+  amount_stats: sampled
+  aux_margin: false
+
+ppo:
+  total_updates: 8000
+  horizon: 64
+  ppo_epochs: 1
+  minibatch_size: 8192
+  gamma: 1.0
+  gae_lambda: 0.95
+  clip_coef: 0.2
+  vf_clip_coef: 1.0
+  vf_coef: 0.5
+  ent_coef: 0.000001
+  aux_margin_coef: 0.0
+  max_grad_norm: 0.5
+  target_kl: 0.03
+  normalize_advantages: false
+  lr: 0.0001
+  lr_schedule: flat
+  lr_min_ratio: 0.1
+  warmup_updates: 30
+  teacher_kl_coef: 0.001
+  bf16: true
+  fused_adam: true
+  compile: true
+  collect_graphs: false
+  eval_every: 50
+  eval_games: 16384
+  promote_threshold: 0.55
+  checkpoint_every: 50
+  snapshot_every: 500
+  teacher_prepass_collect: true
+  seat_swap_aug: true

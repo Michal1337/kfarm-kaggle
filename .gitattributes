@@ -1,0 +1,5 @@
+# sbatch REJECTS a script with CRLF line endings -- every cluster launcher has
+# had to be `sed -i 's/\r$//'`-ed after upload. Keep them LF in the working
+# tree so a checkout on Windows cannot reintroduce the problem.
+*.sh text eol=lf
+*.yaml text eol=lf

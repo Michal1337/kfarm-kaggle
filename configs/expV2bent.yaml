@@ -1,0 +1,73 @@
+# expV2bent: dense+sign / BARE / ent_coef 1e-3 — the entropy-floor rescue
+# test for the welded cell. dense/bare at 1e-6 welded by u50 and died at
+# ~29.9k twice; dense/ref cracked its weld via 330 updates of spontaneous
+# entropy resurgence and became champion (36.9k@400). Hypothesis: an
+# explicit 1e-3 floor (the trainer's own "small models need more
+# exploration than OWL's 1e-6" default, never actually tried) prevents the
+# weld outright; open question is whether bare discovery reaches animals
+# without examples. Identical to gen2 dense/bare otherwise. Hopper 2xH100
+# (.venv 2.5.1: full compile + graphs, exact grids like the dense lineage).
+run_name: expV2bent
+out_dir: runs
+device: auto
+
+env:
+  backend: torch
+  n_envs: 8192
+  reward_mode: margin_econ
+  seed0: 127
+  stagger: true
+  econ_melt_turns: 720
+  margin_econ_symlog: true
+  margin_econ_pot: sqrt
+  margin_econ_beta: 0.0
+  margin_econ_own_src: wealth
+  phi_liquid: true
+  value_land: true
+
+model:
+  arch: v2
+  board_grid: 5
+  embed_dim: 128
+  depth: 4
+  n_heads: 8
+  mlp_ratio: 4.0
+  mixture_k: 4
+  # sampled REQUIRED fleet-wide: the device-side assert (3 strikes:
+  # dense/ref u322+u333, dense/bare+ent u867 Triton kernel) only ever
+  # hits exact-grid arms; sampled arms never asserted. Resume-safe.
+  amount_stats: sampled
+  aux_margin: false
+
+ppo:
+  total_updates: 8000
+  horizon: 64
+  ppo_epochs: 1
+  minibatch_size: 8192
+  gamma: 1.0
+  gae_lambda: 0.95
+  clip_coef: 0.2
+  vf_clip_coef: 1.0
+  vf_coef: 0.5
+  ent_coef: 0.001
+  aux_margin_coef: 0.0
+  max_grad_norm: 0.5
+  target_kl: 0.03
+  normalize_advantages: false
+  lr: 0.0001
+  lr_schedule: flat
+  lr_min_ratio: 0.1
+  warmup_updates: 30
+  teacher_kl_coef: 0.001
+  bf16: true
+  fused_adam: true
+  compile: true
+  compile_scope: full
+  collect_graphs: true
+  eval_every: 50
+  eval_games: 16384
+  promote_threshold: 0.55
+  checkpoint_every: 50
+  snapshot_every: 500
+  teacher_prepass_collect: true
+  seat_swap_aug: true

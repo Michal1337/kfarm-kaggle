@@ -1,0 +1,82 @@
+# bc3_land_t10_nosign (2026-09-11): D's recipe with the TERMINAL SIGN OFF.
+# value_land true, phi_tile_discount 1.0, sqrt potential, sign_coef 0.0.
+# The episode total is then exactly sign(gap)*sqrt(|gap|/1000) and nothing
+# else, i.e. the money gap at the bell with no +-1 win bonus on top.
+# Control is D (bc3_land_tile10), identical but sign_coef 1.0, so this is a
+# single-variable test. Four ranks x 4096 envs on hopper-2 4g slices, the
+# same world size as D.
+# Context: at the current mirror margin (~1400 coins) the sign was carrying
+# roughly half the total signal, and from scratch the same recipe banked
+# nothing at sign 0 and 19k at sign 1.0 -- but that was a random init, not
+# a BC clone, so this tests whether the clone still needs it.
+run_name: bc3_land_t10_nosign
+out_dir: runs
+device: auto
+
+env:
+  backend: torch
+  n_envs: 8192
+  reward_mode: margin_econ
+  seed0: 409
+  stagger: true
+  econ_melt_turns: 0
+  margin_econ_symlog: true
+  margin_econ_pot: sqrt
+  margin_econ_beta: 0.0
+  margin_econ_own_src: wealth
+  phi_liquid: true
+  phi_stream_beta: 1.0
+  phi_stream_tiers: true
+  phi_manure_beta: 1.0
+  phi_crop_streams: true
+  phi_animal_produce_only: true
+  phi_crop_produce_only: true
+  phi_terminal_zero: true
+  phi_tile_discount: 1.0
+  ref_state_frac: 0.0
+  start_endowment_frac: 0.0
+  value_land: true
+  margin_econ_sign_coef: 0.0
+model:
+  arch: v2
+  board_grid: 5
+  embed_dim: 128
+  depth: 4
+  n_heads: 8
+  mlp_ratio: 4.0
+  mixture_k: 4
+  amount_stats: sampled
+  aux_margin: false
+ppo:
+  total_updates: 8000
+  horizon: 64
+  ppo_epochs: 1
+  minibatch_size: 8192
+  gamma: 1.0
+  gae_lambda: 0.95
+  value_lambda: 0.99
+  clip_coef: 0.2
+  vf_clip_coef: 1.0
+  vf_coef: 0.5
+  ent_coef: 0.0001
+  aux_margin_coef: 0.0
+  max_grad_norm: 0.5
+  target_kl: 0.03
+  normalize_advantages: false
+  lr: 0.0001
+  lr_schedule: flat
+  lr_min_ratio: 0.1
+  warmup_updates: 30
+  teacher_kl_coef: 0.001
+  bf16: true
+  fused_adam: true
+  compile: true
+  collect_graphs: false
+  eval_every: 50
+  eval_games: 16384
+  eval_ref_path: runs/h64_ref_frozen_v3.pt
+  promote_threshold: 0.55
+  checkpoint_every: 50
+  snapshot_every: 50
+  teacher_prepass_collect: true
+  seat_swap_aug: false

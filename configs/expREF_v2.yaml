@@ -1,0 +1,110 @@
+# REF recipe FROM SCRATCH with the corrected phi, lr 1e-4.
+#
+#   r = d(wealth) / 100000   -- own-wealth only, no gap, no terminal sign,
+#   no melt. 70% of episodes start from a REAL recorded reference-agent farm,
+#   which comes with ~10 animals already placed.
+#
+# Purpose: the UPKEEP half of the animal chain, without needing to solve
+# acquisition first. Every previous attempt decayed to zero animals because
+# phi paid ~20 a day for keeping one against ~46-70 of crop work given up.
+# At the corrected price that ratio inverts.
+#
+# PHI now values animals honestly, with no weight to tune:
+#   * carried items counted (PICKUP/carry/PLACE are neutral swaps)
+#   * stock valued at what selling it would actually fetch, not quote x units
+#   * an animal is worth what you paid, plus how far along it is toward its
+#     next delivery times how big that delivery will be -- and CARE+FEED
+#     banks produce into the game's pending_care_bonus, so caring makes the
+#     next delivery bigger and thus steepens the climb. Measured: caring is
+#     worth ~89 phi per turn spent, against ~23-35 of crop work given up.
+#     Capped where the game caps it: past an animal's hold limit the excess
+#     is discarded, so it pays nothing.
+# All of it telescopes (max err 3.7e-08), so the optimum is untouched --
+# only when credit arrives.
+#
+# lr 1e-4, not 3e-4: the two learning-rate arms ran near-tied on money by
+# iteration, but 1e-4 held entropy far longer (15.4 vs 11.7 over the same
+# window) and never dropped a gate below starter_wr 0.999, while 3e-4 took
+# excursions down to 0.707. It also holds the current record, eval 68,836.
+run_name: expREF_v2
+out_dir: runs
+device: auto
+
+env:
+  backend: torch
+  n_envs: 8192          # per rank
+  reward_mode: margin_econ
+  seed0: 277
+  stagger: true
+  margin_econ_symlog: true
+  margin_econ_pot: linear
+  margin_econ_cap: 100000.0
+  margin_econ_own_src: wealth
+  margin_econ_beta: 1.0
+  margin_econ_gap_coef: 0.0
+  margin_econ_sign_coef: 0.0
+  econ_melt_turns: 0
+  value_land: true
+  ref_state_bank: bc/states/ref_states_v1.pt
+  ref_state_frac: 0.7
+  # on at update 1800, where entropy was already down to ~8 and updates
+  # were truncating on target_kl, so it had to overturn 1800 updates of
+  # habit. Here it shapes the policy while it forms.
+  # 70% of episodes start from reference states with ~10 animals already
+  # placed, so the ramp has something to act on from the first update:
+  # episodes start from reference states with ~10 animals ALREADY placed,
+  # so it tests the UPKEEP half of the animal chain (FEED/CARE, measured
+  # at 26.4%/7.4% taken when legal) without first having to solve
+  # acquisition, which has never once completed in any run.
+  # A cow is +20 phi per surviving day = 0.0002 of reward here; ten
+  # animals give 0.002/day against a daily flow of 0.0002-0.001.
+  start_endowment_frac: 0.0
+
+model:
+  arch: joint
+  embed_dim: 128
+  depth: 4
+  n_heads: 8
+  mlp_ratio: 4.0
+  sell_mixture_k: 3
+  aux_margin: false
+  init_mode: budget
+  init_chain_bias: 2.5
+
+ppo:
+  total_updates: 8000
+  horizon: 64
+  ppo_epochs: 1
+  minibatch_size: 8192
+  gamma: 1.0
+  gae_lambda: 0.95
+  clip_coef: 0.2
+  vf_clip_coef: 1.0
+  vf_coef: 0.5
+  ent_coef: 0.0
+  aux_margin_coef: 0.0
+  max_grad_norm: 0.5
+  target_kl: 0.03
+  normalize_advantages: true
+  lr: 0.0001
+  lr_schedule: flat
+  lr_min_ratio: 0.1
+  warmup_updates: 30
+  # teacher OFF. It was the thing that killed this run: the gate at update 50
+  # promoted, promotion activates the teacher, and the extra full forward
+  # inside collect_rollout OOMed the 40GB A100 on the very next step.
+  # teacher_kl_coef 0 gates both the collect prepass and the update term, so
+  # no teacher forward runs at all. Resumed from the update-50 checkpoint;
+  # the reward is unchanged, only the KL leash to last_best is gone.
+  teacher_kl_coef: 0.0
+  bf16: true
+  fused_adam: true
+  compile: true
+  collect_graphs: true
+  eval_every: 50
+  eval_games: 16384
+  promote_threshold: 0.55
+  checkpoint_every: 50
+  snapshot_every: 500
+  teacher_prepass_collect: true
+  seat_swap_aug: true

@@ -1,0 +1,71 @@
+# Identical to expLIN_land in EVERY respect except init_chain_bias.
+# Controlled A/B: does an animal-pipeline prior at init unlock the strategy
+# the reference agents live on (13-14 animals from turn 12) which no run of
+# ours has ever produced (0 placed animals in 512/512 audited games)?
+# Reward is unchanged and stays simple: r = d((money+assets+land-3000)/200k).
+# The prior is conditional-by-masking: place/feed/care biases have NO effect
+# on turns where no animal is in that state, so global entropy is untouched
+# (measured at init: empty-tile entropy 2.565 -> 2.545 nats, plant prob
+# 38.5% -> 35.0%; care prob only rises 12.5% -> 35.6% on animal tiles).
+run_name: expLIN_chain
+out_dir: runs
+device: auto
+
+env:
+  backend: torch
+  n_envs: 8192          # per rank
+  reward_mode: margin_econ
+  seed0: 257
+  stagger: true
+  margin_econ_symlog: true
+  margin_econ_pot: linear
+  margin_econ_cap: 200000.0
+  margin_econ_own_src: wealth
+  margin_econ_beta: 1.0
+  margin_econ_gap_coef: 0.0
+  margin_econ_sign_coef: 0.0
+  econ_melt_turns: 0
+  value_land: true
+
+model:
+  arch: joint
+  embed_dim: 128
+  depth: 4
+  n_heads: 8
+  mlp_ratio: 4.0
+  sell_mixture_k: 3
+  aux_margin: false
+  init_mode: budget
+  init_chain_bias: 2.5
+
+ppo:
+  total_updates: 8000
+  horizon: 64
+  ppo_epochs: 1
+  minibatch_size: 8192
+  gamma: 1.0
+  gae_lambda: 0.95
+  clip_coef: 0.2
+  vf_clip_coef: 1.0
+  vf_coef: 0.5
+  ent_coef: 0.0
+  aux_margin_coef: 0.0
+  max_grad_norm: 0.5
+  target_kl: 0.03
+  normalize_advantages: true
+  lr: 0.0003
+  lr_schedule: flat
+  lr_min_ratio: 0.1
+  warmup_updates: 30
+  teacher_kl_coef: 0.001
+  bf16: true
+  fused_adam: true
+  compile: true
+  collect_graphs: true
+  eval_every: 50
+  eval_games: 16384
+  promote_threshold: 0.55
+  checkpoint_every: 50
+  snapshot_every: 500
+  teacher_prepass_collect: true
+  seat_swap_aug: true
